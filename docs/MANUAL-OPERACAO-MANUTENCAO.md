@@ -1045,28 +1045,10 @@ A alteração está nos serviços resposta-tarefa v52, supervisao v22 e executor
 
 ## 29/11/2026 — Espelho do executor para Proprietário e Gestor
 
-No link individual de um executor, use **Consultar espelho do executor**. O Proprietário usa sua sessão do Assistente FSJ no mesmo navegador. O Gestor pode iniciar pela própria tela, acionar **Consultar espelho do executor** e colar o link do funcionário. Em outra aba, se solicitado, informa também seu próprio link de Gestor. O servidor verifica o titular autenticado ou o Gestor ativo com permissão de consulta **Tarefas em Execução** e valida separadamente o destinatário do link do executor. Links de datas anteriores continuam aceitos desde que o vínculo esteja ativo.
+O Proprietário validou a versão web `20261129-05`, commit `9339145`. O espelho abre o próprio quadro **Minhas Tarefas** do executor selecionado. A tela conserva **Tarefas Periódicas**, **Tarefas Pontuais**, **Tarefas de Grupo**, o rótulo com código e trecho da descrição, as cores e o rodapé paginado. Os detalhes ficam disponíveis para leitura. Use **Voltar à lista** para retomar a página e **Nova consulta** para trocar de executor.
 
-Durante folgas e feriados do executor, o espelho permite consultar suas tarefas em aberto. A consulta é somente leitura. O fluxo normal do executor segue o calendário oficial, e a autorização de Gestor permanece no escopo de consulta de funcionários. A publicação inclui a página web e a ação espelho no serviço resposta-tarefa. A recuperação usa como referência a versão v52 do serviço e o commit d104c9e anterior a esta entrega. Os testes usam dados fictícios e verificam autorização, folga, vínculo removido e ausência de gravações. A validação no aparelho do Proprietário e do Gestor fica pendente.
+Para abrir, use **Consultar espelho do executor** no acesso individual ou na tela do Gestor. O Proprietário usa sua sessão do Assistente FSJ no mesmo navegador. O Gestor precisa da permissão de consulta **Tarefas em Execução** e pode informar seu próprio link quando solicitado. O servidor valida a credencial de quem consulta e, separadamente, o vínculo do executor. Links anteriores continuam aceitos com vínculo ativo. Durante folgas e feriados, a consulta autorizada continua disponível e o acesso do próprio executor segue o calendário oficial.
 
-### Apresentação do espelho sem rolagem vertical
+Se a sessão do Proprietário vencer, o espelho tenta renová-la. Quando for preciso entrar novamente, use **Reabrir sessão do Proprietário**. Ao voltar à aba do espelho, a consulta retoma com o link que ficou preenchido.
 
-Depois da consulta, o formulário sai da tela e o espelho mostra apenas a identificação do executor e as tarefas. As setas e o número da página permanecem no rodapé. A quantidade de tarefas se ajusta à altura disponível. Toque em uma tarefa para ler o detalhe pelas mesmas setas e use **Voltar à lista** para retomar a página anterior. **Nova consulta** reabre os campos de acesso.
-
-Versão web `20261129-02` do espelho. O teste no navegador percorreu 23 tarefas e uma descrição longa em três tamanhos de tela, com perfis fictícios de Proprietário e Gestor. A edição abrange a página do espelho e seu JavaScript. A referência de recuperação é o commit `6c416dc`.
-
-### Renovação da sessão ao consultar o espelho
-
-Na versão web `20261129-03`, quando o servidor recusa a credencial vencida do Proprietário, a página tenta renovar a sessão salva e repete a consulta uma vez. Se a sessão tiver sido encerrada, o atalho **Reabrir sessão do Proprietário** abre o painel em outra aba, com o link do executor preservado na consulta. O acesso de Gestor segue sua credencial própria. A paginação e a verificação de permissões no servidor continuam em vigor.
-
-Testes de navegador com credenciais fictícias cobriram sessão vencida, somente credencial de renovação, sessão revogada, renovação concorrente em outra aba e consulta de Gestor. A referência de recuperação web é `9873aba`. A validação no aparelho do Proprietário fica pendente.
-
-### Reabertura do espelho após autenticação recusada
-
-A versão web `20261129-04` usa um endereço versionado nos atalhos do espelho para reduzir a reutilização de cópias antigas pelo navegador. Se a renovação não puder recuperar a sessão do Proprietário, **Reabrir sessão do Proprietário** abre o painel em outra aba. Ao voltar ao espelho depois de autenticar, a consulta é retomada com o link do executor que ficou preenchido. Os testes com credenciais fictícias cobriram a resposta HTTP 401, a renovação, a reabertura em outra aba e a consulta de Gestor. O ponto de recuperação web é `9835095`. A conferência no aparelho do Proprietário fica pendente.
-
-### Tela Minhas Tarefas no espelho
-
-Na versão web `20261129-05`, o espelho abre o próprio quadro **Minhas Tarefas** do executor escolhido. Ele usa as mesmas categorias **Tarefas Periódicas**, **Tarefas Pontuais** e **Tarefas de Grupo**, o rótulo com código e trecho da descrição, as cores e a prioridade da lista do executor. O quadro recebe as tarefas que o servidor autorizou ao Proprietário ou Gestor e encaminha os cliques para os detalhes somente leitura. O acesso espelho conserva **Nova consulta** e o rodapé paginado.
-
-O teste no navegador, com dados fictícios, verificou o quadro original no espelho, filtros, rótulos, cores e paginação em três tamanhos de tela. A recuperação web usa a referência `ad5c633`. Urbano confirmou a validação da alteração em 29/11/2026 na versão web `20261129-05`, commit `9339145`.
+Para futuras edições, adote a versão homologada como base. O quadro é `quadro.html`, em modo de consulta pelo espelho. A página de acesso é `espelho-executor.html` e a autorização usa a ação `espelho` do serviço `resposta-tarefa` v53. O histórico Git conserva a implementação homologada para recuperação.
