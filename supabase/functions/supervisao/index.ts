@@ -14,6 +14,9 @@ async function fsjOwnerAccessToken(token,lookup){
  const people=await lookup('pessoas?id=eq.'+encodeURIComponent(identity.pessoa_id)+'&ativo=eq.true&select=id');
  return people.length===1;
 }
+
+const fsjDiaRecife=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Recife'}).format(new Date());
+const fsjBloqueioFolga={erro:'Acesso às tarefas bloqueado. Hoje há folga, férias ou feriado registrado no seu calendário.',codigo:'dia_de_folga'};
 Deno.serve(async req=>{
  let ownerScheduleAccess=false;
  const respond=(body,status=200)=>reply(body&&typeof body==='object'&&!Array.isArray(body)?{...body,proprietario_horario_livre:ownerScheduleAccess}:body,status);
@@ -29,6 +32,21 @@ Deno.serve(async req=>{
   if(!ownerScheduleAccess&&await db('rpc/fsj_horario_resposta',{p_instante:new Date().toISOString()})!==true)return respond({erro:'A partir das 7:00h, disponível para consulta, exceto nos horários de descanso e após o expediente.',codigo:'fora_expediente'},403);
 
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(data.token||'')))return respond({erro:'Link invalido'},400);
+   if(data.action!=='available'&&!ownerScheduleAccess){
+    const filter='token=eq.'+encodeURIComponent(data.token)+'&select=pessoa_id';
+    let rows=await db('quadros_do_dia?'+filter);
+    if(!rows.length)rows=await db('links_resposta?'+filter);
+    if(!rows[0])return respond({erro:'Acesso de supervisão indisponível.'},403);
+    const pessoa=(await db('pessoas?id=eq.'+encodeURIComponent(rows[0].pessoa_id)+'&ativo=eq.true&select=tipo'))[0];
+    if(!pessoa)return respond({erro:'Acesso de supervisão indisponível.'},403);
+    if(!/^gestor$/i.test(String(pessoa.tipo||'').trim())){
+     const dia=fsjDiaRecife();
+     const dispensas=await db('rpc/fsj_dias_dispensa_tarefa',{p_pessoa:rows[0].pessoa_id,p_inicio:dia,p_fim:dia});
+     if(!Array.isArray(dispensas))throw Error('Calendário de folgas indisponível.');
+     if(dispensas.length)return respond(fsjBloqueioFolga,403);
+    }
+   }
+
    if(data.action==='review'){
     if(typeof data.tarefa_id!=='string'||data.tarefa_id.length>200||!['aprovada','devolvida'].includes(data.decisao)||typeof data.observacao!=='string'||data.observacao.length>2000)return respond({erro:'Dados de fiscalização inválidos'},400);
     try{return respond(await db('rpc/fsj_fiscalizar_entrega',{p_token:data.token,p_tarefa:data.tarefa_id,p_decisao:data.decisao,p_observacao:data.observacao}));}

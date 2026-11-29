@@ -37,3 +37,9 @@ Menu e entrada do Proprietário, versão 20261029-proprietario-acesso-15: propri
 
 
 Nas tarefas da própria pessoa titular, o diagnóstico autenticado informa propria_tarefa e habilita as ações automaticamente após verificar identidade e vínculo no servidor. A inspeção de tarefas de terceiros conserva o modo diagnóstico com desbloqueio explícito. Não se decide titularidade apenas pelo token ou pelo nome no navegador.
+
+## 29/11/2026 — Bloqueio por folga ao abrir links do WhatsApp
+
+O Assistente FSJ usa o link individual das mensagens emergenciais preparadas pelo Proprietário ou Gestor. Um link de data anterior continua utilizável para a pessoa vinculada. Ao abrir tarefas pelo quadro, pela ficha ou pela consulta de supervisão, o serviço confere o calendário oficial da pessoa para a data do acesso em America/Recife. Folga semanal ou registrada, folga compensatória, férias e feriado sem autorização de trabalho bloqueiam as tarefas. A consulta do próprio calendário continua disponível. O titular e o Gestor seguem as permissões vigentes dos respectivos perfis.
+
+A alteração está nos serviços resposta-tarefa v52, supervisao v22 e executor-consulta v3. A instalação é no servidor e vale para links já recebidos. A rotina automática permanece desativada. A validação simulou um link de 25/10 aberto em 29/11, incluindo dia com e sem dispensa, ficha, supervisão, consulta de folgas e indisponibilidade do calendário. Nenhuma mensagem foi enviada. A conferência no aparelho do usuário permanece pendente. Para recuperação, retirar apenas as verificações desta entrega ou restaurar as versões imediatamente anteriores dos serviços (v51, v21 e v2), preservando o calendário e os registros de mensagens.

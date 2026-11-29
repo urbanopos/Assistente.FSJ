@@ -22,6 +22,16 @@ async function fsjOwnerAccessToken(token,lookup){
  const people=await lookup('pessoas?id=eq.'+encodeURIComponent(identity.pessoa_id)+'&ativo=eq.true&select=id');
  return people.length===1;
 }
+
+const fsjDiaRecife=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Recife'}).format(new Date());
+const fsjBloqueioFolga={erro:'Acesso às tarefas bloqueado. Hoje há folga, férias ou feriado registrado no seu calendário.',codigo:'dia_de_folga'};
+async function fsjAcessoEmFolga(pessoaId:string,tipo:unknown){
+ if(/^(gestor|visitante)$/i.test(String(tipo||'').trim()))return false;
+ const dia=fsjDiaRecife();
+ const dispensas=await db('rpc/fsj_dias_dispensa_tarefa',{method:'POST',body:JSON.stringify({p_pessoa:pessoaId,p_inicio:dia,p_fim:dia})});
+ if(!Array.isArray(dispensas))throw Error('Calendário de folgas indisponível.');
+ return dispensas.length>0;
+}
 Deno.serve(async req=>{
  let ownerScheduleAccess=false;
  const respond=(body,status=200)=>reply(body&&typeof body==='object'&&!Array.isArray(body)?{...body,proprietario_horario_livre:ownerScheduleAccess}:body,status);
@@ -65,7 +75,6 @@ Deno.serve(async req=>{
    const links=boards.length?[]:await db('links_resposta?token=eq.'+token+'&select=pessoa_id,expira_em');
    const identity=boards[0]||links[0];
    if(!identity)return respond({erro:'Acesso individual inválido.'},404);
-   if(identity.expira_em&&new Date(identity.expira_em).getTime()<Date.now())return respond({erro:'Acesso expirado.'},403);
    const people=await db('pessoas?id=eq.'+encodeURIComponent(identity.pessoa_id)+'&ativo=eq.true&select=id,nome,folgas_datas,folgas_motivos');
    if(people.length!==1)return respond({erro:'Usuário não encontrado ou inativo.'},404);
    return respond({pessoa:people[0].nome,folgas_datas:people[0].folgas_datas||[],folgas_motivos:people[0].folgas_motivos||{}});
@@ -77,11 +86,12 @@ Deno.serve(async req=>{
    if(!identity)return respond({erro:'Link expirado ou inválido'},404);
    const person=encodeURIComponent(identity.pessoa_id);
    const [people,assignments,executions]=await Promise.all([
-    db('pessoas?id=eq.'+person+'&select=ativo'),
+    db('pessoas?id=eq.'+person+'&select=ativo,tipo'),
     db('tarefa_responsaveis?pessoa_id=eq.'+person+'&select=tarefa_id'),
     db('execucoes_tarefa?pessoa_id=eq.'+person+'&select=tarefa_id,dia,estado,iniciado_em,retomado_em,concluido_em&order=iniciado_em.desc')
    ]);
    if(!people[0]?.ativo)return respond({erro:'Pessoa indisponível'},404);
+   if(!ownerScheduleAccess&&await fsjAcessoEmFolga(identity.pessoa_id,people[0].tipo))return respond(fsjBloqueioFolga,403);
    const ids=assignments.map((a:any)=>a.tarefa_id);
    const tasks=ids.length?await db('tarefas?id=in.('+ids.map(encodeURIComponent).join(',')+')&select=id,diaria,situacao'):[];
    const now=Date.now(),hour=3600000;
@@ -101,15 +111,16 @@ Deno.serve(async req=>{
    const boards=await db('quadros_do_dia?token=eq.'+token+'&select=*');
    const board=boards?.[0];
    if(!board)return respond({erro:'Quadro expirado ou inválido'},404);
-   const [people,links,tasks,answers,assignments,executions]=await Promise.all([
-    db('pessoas?id=eq.'+encodeURIComponent(board.pessoa_id)+'&select=identificacao,nome,ativo,tipo'),
+   const people=await db('pessoas?id=eq.'+encodeURIComponent(board.pessoa_id)+'&select=identificacao,nome,ativo,tipo');
+   if(!people?.length||!people[0].ativo)return respond({erro:'Quadro indisponível'},404);
+   if(!ownerScheduleAccess&&await fsjAcessoEmFolga(board.pessoa_id,people[0].tipo))return respond(fsjBloqueioFolga,403);
+   const [links,tasks,answers,assignments,executions]=await Promise.all([
     db('links_resposta?pessoa_id=eq.'+encodeURIComponent(board.pessoa_id)+'&select=token,tarefa_id,respondido_em,ordem&order=dia.desc'),
     db('tarefas?select=id,descricao,criada_em,diaria,situacao,exige_supervisao,reaberta_dia,reaberta_em,reabertura_motivo,prioridade,codigo_tarefa,periodicidade,grupo_id'),
     db('retornos?cancelado_por_revisao=is.null&select=tarefa_id,tipo,criado_em,dia_previsto&order=criado_em.desc'),
     db('tarefa_responsaveis?pessoa_id=eq.'+encodeURIComponent(board.pessoa_id)+'&select=tarefa_id'),
     db('execucoes_tarefa?pessoa_id=eq.'+encodeURIComponent(board.pessoa_id)+'&dia=eq.'+new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Recife'}).format(new Date())+'&select=tarefa_id,estado')
    ]);
-   if(!people?.length||!people[0].ativo)return respond({erro:'Quadro indisponível'},404);
    const [groups,groupMembers,allPeople]=await Promise.all([db('grupos?select=id,nome'),db('grupo_membros?select=grupo_id,pessoa_id'),db('pessoas?select=id,identificacao,nome')]);
    const groupInfo=(task:any)=>{const g=groups.find((x:any)=>x.id===task?.grupo_id);return {grupo_id:task?.grupo_id||null,grupo_nome:g?.nome||'',participantes:g?groupMembers.filter((m:any)=>m.grupo_id===g.id).map((m:any)=>{const p=allPeople.find((x:any)=>x.id===m.pessoa_id);return p?.identificacao||p?.nome||''}).filter(Boolean):[]};};
    const progress=await db('rpc/fsj_progresso_diario',{method:'POST',body:JSON.stringify({p_tarefas:assignments.map((a:any)=>a.tarefa_id),p_mes:new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Recife'}).format(new Date()).slice(0,7)+'-01',p_pessoa:board.pessoa_id})});
@@ -131,6 +142,7 @@ Deno.serve(async req=>{
   if(!link||!(await db('rpc/fsj_link_resposta_vigente',{method:'POST',body:JSON.stringify({p_token:token})})))return respond({erro:'Link expirado ou inválido'},404);
   const [tasks,people,assign]=await Promise.all([db('tarefas?id=eq.'+encodeURIComponent(link.tarefa_id)+'&select=id,descricao,situacao,exige_supervisao,reaberta_dia,reaberta_em,reabertura_motivo,prioridade,diaria,codigo_tarefa,periodicidade,criada_em,grupo_id,concluida_em'),db('pessoas?id=eq.'+encodeURIComponent(link.pessoa_id)+'&select=identificacao,nome,ativo,tipo'),db('tarefa_responsaveis?tarefa_id=eq.'+encodeURIComponent(link.tarefa_id)+'&pessoa_id=eq.'+encodeURIComponent(link.pessoa_id)+'&select=tarefa_id')]);
   if(!tasks?.length||!people?.length||!people[0].ativo||!assign?.length)return respond({erro:'Tarefa indisponível'},404);
+  if(!ownerScheduleAccess&&await fsjAcessoEmFolga(link.pessoa_id,people[0].tipo))return respond(fsjBloqueioFolga,403);
   if(!ownerTokenAccess&&(tasks[0].situacao==='Arquivado'||(tasks[0].situacao==='Concluída'&&!tasks[0].diaria&&(tasks[0].periodicidade==='pontual'||!['calendar','calendar-complete','detail'].includes(data.action)))))return respond({erro:'Tarefa não disponível para este perfil'},403);
   // Calendário periódico: registros por ocorrência, com autorização especial do titular.
   const visitante=!ownerTokenAccess&&String(people[0].tipo||'').trim().toLowerCase()==='visitante';
