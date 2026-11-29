@@ -50,7 +50,7 @@ if(!permissions||!Array.isArray(permissions.consulta)){status.textContent='Ident
 const allowed=permissions.consulta.filter(x=>typeof x==='string');
 if(allowed.includes('Tarefas em Execução')&&window.FSJEspelho){
  FSJEspelho.guardarGestor(token);
- FSJEspelho.link(document.getElementById('inicioGestor'));
+ // O link de consulta do espelho é exclusivo da interface do Proprietário.
 }
 
 const technical=/armazenagem|manuten|configura|administra|permiss|seguranca/i;
