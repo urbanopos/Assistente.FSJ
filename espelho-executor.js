@@ -6,6 +6,7 @@
  const gestor = document.getElementById('gestor');
  const status = document.getElementById('status');
  const acessoProprietario = document.getElementById('acesso-proprietario');
+ let sessaoAoReabrir;
  const result = document.getElementById('resultado');
  const button = document.getElementById('abrir');
  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -177,6 +178,7 @@
    status.textContent = 'Confira o link do executor e o link do Gestor, se informado.';
    return;
   }
+  sessaoAoReabrir = undefined;
   button.disabled = true;
   result.hidden = true;
   acessoProprietario.hidden = true;
@@ -197,6 +199,22 @@
    button.disabled = false;
   }
  });
+
+ acessoProprietario.addEventListener('click', () => {
+  sessaoAoReabrir = localStorage.getItem('fsj_access_token');
+ });
+
+ function retomarConsulta() {
+  if (document.hidden || button.disabled || sessaoAoReabrir === undefined) return;
+  const jwt = localStorage.getItem('fsj_access_token');
+  if (jwt && jwt !== sessaoAoReabrir) form.requestSubmit();
+ }
+
+ window.addEventListener('storage', event => {
+  if (event.key === 'fsj_access_token') retomarConsulta();
+ });
+ document.addEventListener('visibilitychange', retomarConsulta);
+ window.addEventListener('pageshow', retomarConsulta);
 
  const token = new URLSearchParams(location.hash.slice(1)).get('token') || '';
  if (uuid.test(token)) {

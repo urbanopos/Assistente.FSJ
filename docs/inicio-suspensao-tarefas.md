@@ -61,3 +61,7 @@ Versão web `20261129-02` do espelho. O teste no navegador percorreu 23 tarefas 
 Na versão web `20261129-03`, quando o servidor recusa a credencial vencida do Proprietário, a página tenta renovar a sessão salva e repete a consulta uma vez. Se a sessão tiver sido encerrada, o atalho **Reabrir sessão do Proprietário** abre o painel em outra aba, com o link do executor preservado na consulta. O acesso de Gestor segue sua credencial própria. A paginação e a verificação de permissões no servidor continuam em vigor.
 
 Testes de navegador com credenciais fictícias cobriram sessão vencida, somente credencial de renovação, sessão revogada, renovação concorrente em outra aba e consulta de Gestor. A referência de recuperação web é `9873aba`. A validação no aparelho do Proprietário fica pendente.
+
+### Reabertura do espelho após autenticação recusada
+
+A versão web `20261129-04` usa um endereço versionado nos atalhos do espelho para reduzir a reutilização de cópias antigas pelo navegador. Se a renovação não puder recuperar a sessão do Proprietário, **Reabrir sessão do Proprietário** abre o painel em outra aba. Ao voltar ao espelho depois de autenticar, a consulta é retomada com o link do executor que ficou preenchido. Os testes com credenciais fictícias cobriram a resposta HTTP 401, a renovação, a reabertura em outra aba e a consulta de Gestor. O ponto de recuperação web é `9835095`. A conferência no aparelho do Proprietário fica pendente.
