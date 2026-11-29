@@ -1048,3 +1048,9 @@ A alteração está nos serviços resposta-tarefa v52, supervisao v22 e executor
 No link individual de um executor, use **Consultar espelho do executor**. O Proprietário usa sua sessão do Assistente FSJ no mesmo navegador. O Gestor pode iniciar pela própria tela, acionar **Consultar espelho do executor** e colar o link do funcionário. Em outra aba, se solicitado, informa também seu próprio link de Gestor. O servidor verifica o titular autenticado ou o Gestor ativo com permissão de consulta **Tarefas em Execução** e valida separadamente o destinatário do link do executor. Links de datas anteriores continuam aceitos desde que o vínculo esteja ativo.
 
 Durante folgas e feriados do executor, o espelho permite consultar suas tarefas em aberto. A consulta é somente leitura. O fluxo normal do executor segue o calendário oficial, e a autorização de Gestor permanece no escopo de consulta de funcionários. A publicação inclui a página web e a ação espelho no serviço resposta-tarefa. A recuperação usa como referência a versão v52 do serviço e o commit d104c9e anterior a esta entrega. Os testes usam dados fictícios e verificam autorização, folga, vínculo removido e ausência de gravações. A validação no aparelho do Proprietário e do Gestor fica pendente.
+
+### Apresentação do espelho sem rolagem vertical
+
+Depois da consulta, o formulário sai da tela e o espelho mostra apenas a identificação do executor e as tarefas. As setas e o número da página permanecem no rodapé. A quantidade de tarefas se ajusta à altura disponível. Toque em uma tarefa para ler o detalhe pelas mesmas setas e use **Voltar à lista** para retomar a página anterior. **Nova consulta** reabre os campos de acesso.
+
+Versão web `20261129-02` do espelho. O teste no navegador percorreu 23 tarefas e uma descrição longa em três tamanhos de tela, com perfis fictícios de Proprietário e Gestor. A edição abrange a página do espelho e seu JavaScript. A referência de recuperação é o commit `6c416dc`.

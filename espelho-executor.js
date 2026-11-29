@@ -19,29 +19,104 @@
   } catch { return ''; }
  }
 
- function render(data) {
-  document.getElementById('responsavel').textContent = data.responsavel;
-  document.getElementById('perfil').textContent = data.perfil + ' · Somente consulta · ' + data.dia.split('-').reverse().join('/');
-  const list = document.getElementById('tarefas');
-  list.replaceChildren();
-  for (const task of data.tarefas) {
-   const item = document.createElement('li');
-   const details = document.createElement('details');
-   const title = document.createElement('summary');
-   title.textContent = [task.codigo_tarefa || 'Tarefa', task.situacao].filter(Boolean).join(' · ');
-   const description = document.createElement('pre');
-   description.textContent = task.descricao || 'Sem descrição';
-   const meta = document.createElement('p');
-   meta.className = 'meta';
-   meta.textContent = [task.periodicidade, task.prioridade, task.grupo ? 'Grupo' : 'Individual'].filter(Boolean).join(' · ');
-   details.append(title, description, meta);
-   details.open = data.tarefas.length === 1;
-   item.append(details);
-   list.append(item);
-  }
-  result.hidden = false;
-  status.textContent = data.tarefas.length ? '' : 'Nenhuma tarefa em aberto para este acesso.';
+ const detalhe = document.getElementById('detalhe');
+ const texto = document.getElementById('texto-detalhe');
+ const colunas = document.getElementById('colunas-detalhe');
+ const lista = document.getElementById('tarefas');
+ const responsavel = document.getElementById('responsavel');
+ const paginador = document.getElementById('paginador');
+ const anterior = document.getElementById('anterior');
+ const seguinte = document.getElementById('seguinte');
+ const pagina = document.getElementById('pagina');
+ let paginaLista = 0;
+ let paginaDetalhe = 0;
+ let ultimoBotao = null;
+ let tarefas = [];
+
+ function paginarDetalhe() {
+  if (detalhe.hidden || !texto.clientWidth || !texto.clientHeight) return;
+  const largura = texto.getBoundingClientRect().width;
+  colunas.style.setProperty('--largura-pagina', largura + 'px');
+  const total = Math.max(1, Math.round(texto.scrollWidth / largura));
+  paginaDetalhe = Math.max(0, Math.min(paginaDetalhe, total - 1));
+  texto.scrollLeft = paginaDetalhe * largura;
+  pagina.textContent = (paginaDetalhe + 1) + ' / ' + total;
+  anterior.disabled = paginaDetalhe === 0;
+  seguinte.disabled = paginaDetalhe >= total - 1;
  }
+
+ new ResizeObserver(paginarDetalhe).observe(texto);
+
+ function mostrarDetalhe(tarefa, origem) {
+  FSJMobileTaskPages.clear(lista);
+  ultimoBotao = origem;
+  paginaDetalhe = 0;
+  result.hidden = true;
+  detalhe.hidden = false;
+  const titulo = document.getElementById('codigo-detalhe');
+  titulo.textContent = tarefa.codigo_tarefa || 'Tarefa';
+  document.getElementById('meta-detalhe').textContent = [
+   tarefa.situacao, tarefa.periodicidade, tarefa.prioridade, tarefa.grupo ? 'Grupo' : 'Individual'
+  ].filter(Boolean).join(' · ');
+  colunas.textContent = tarefa.descricao || 'Sem descrição';
+  anterior.onclick = () => { paginaDetalhe--; paginarDetalhe(); };
+  seguinte.onclick = () => { paginaDetalhe++; paginarDetalhe(); };
+  paginarDetalhe();
+  titulo.focus({ preventScroll: true });
+ }
+
+ function mostrarLista() {
+  detalhe.hidden = true;
+  result.hidden = false;
+  paginador.hidden = tarefas.length === 0;
+  status.textContent = tarefas.length ? '' : 'Nenhuma tarefa em aberto para este acesso.';
+  if (!tarefas.length) return;
+  FSJMobileTaskPages.bind({
+   key: lista, list: lista, pager: paginador, cards: [...lista.children], page: paginaLista,
+   afterPage(index) {
+    paginaLista = index;
+    if (!ultimoBotao) return;
+    (ultimoBotao.getClientRects().length ? ultimoBotao : responsavel).focus({ preventScroll: true });
+    ultimoBotao = null;
+   }
+  });
+ }
+
+ function render(data) {
+  responsavel.textContent = data.responsavel;
+  document.getElementById('perfil').textContent = data.perfil + ' · Somente consulta · ' + data.dia.split('-').reverse().join('/');
+  tarefas = data.tarefas;
+  paginaLista = 0;
+  lista.replaceChildren();
+  for (const tarefa of tarefas) {
+   const item = document.createElement('li');
+   const link = document.createElement('button');
+   link.type = 'button';
+   link.className = 'tarefa';
+   const codigo = document.createElement('strong');
+   codigo.textContent = tarefa.codigo_tarefa || 'Tarefa';
+   const situacao = document.createElement('small');
+   situacao.textContent = tarefa.situacao || '';
+   link.append(codigo, situacao);
+   link.addEventListener('click', () => mostrarDetalhe(tarefa, link));
+   item.append(link);
+   lista.append(item);
+  }
+  form.hidden = true;
+  mostrarLista();
+  responsavel.focus({ preventScroll: true });
+ }
+
+ document.getElementById('voltar-tarefas').addEventListener('click', mostrarLista);
+ document.getElementById('nova-consulta').addEventListener('click', () => {
+  FSJMobileTaskPages.clear(lista);
+  result.hidden = true;
+  paginador.hidden = true;
+  status.textContent = '';
+  form.hidden = false;
+  executor.focus({ preventScroll: true });
+  executor.select();
+ });
 
  form.addEventListener('submit', async event => {
   event.preventDefault();
@@ -67,6 +142,7 @@
    if (!response.ok) throw Error(data.erro || 'Consulta indisponível.');
    if (data.perfil === 'Gestor' && informouGestor) FSJEspelho.guardarGestor(gestorToken);
    gestor.value = '';
+   document.getElementById('credencial').open = false;
    render(data);
   } catch (error) {
    status.textContent = error.message || 'Consulta indisponível.';
