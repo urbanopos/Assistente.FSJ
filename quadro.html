@@ -14,11 +14,27 @@ body.fsj-index-execucao #boardSituation,body.fsj-index-execucao label[for="board
 .fsj-minhas-categorias{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:14px 0 10px}
 .fsj-minhas-categoria{min-width:0;min-height:45px;padding:7px 3px;border:1px solid #235d41;border-radius:9px;background:#235d41;color:#fff;font:700 11px/1.2 system-ui;white-space:normal;text-align:center;cursor:pointer}
 .fsj-minhas-categoria[aria-pressed="true"]{background:#15432e;outline:2px solid #a7d1b2;outline-offset:-3px}
-</style><link rel="stylesheet" href="./mobile-pages.css?v=20261020-board-footer-03"><script src="./daily-progress.js?v=20261021-1"></script><link rel="stylesheet" href="./fsj-hours-banner.css?v=20261105-restauracao-original-06"><script src="./fsj-hours-banner.js?v=20261112-tv-espectador-01"></script><meta name="fsj-phone-version" content="20261101-navegacao-sem-rolagem-47"><script src="./celular/interface.min.js?v=20261105-menu-verde-aprovado-01"></script><script src="./compartilhado/supervisao.min.js?v=20261031-supervisor-perfil-30" defer></script><style id="fsj-executor-biblioteca-v1">/* Apresentação móvel do modelo Biblioteca; ações e autenticação originais preservadas. */
+.fsj-quadro-espelho.fsj-afterhours main{display:flex!important}
+.fsj-quadro-espelho #fsjHoursBanner,.fsj-quadro-espelho .fsj-video-access-button,.fsj-quadro-espelho #folgaSemanal,.fsj-quadro-espelho .fsj-page-flow>footer{display:none!important}
+.fsj-quadro-espelho .top{padding:10px 12px}
+.fsj-quadro-espelho .meta{margin-top:6px;font-size:14px}
+.fsj-quadro-espelho .stripe{padding:8px 12px;font-size:16px}
+.fsj-quadro-espelho .fsj-minhas-categorias{margin:4px 0 6px}
+.fsj-quadro-espelho #fsj-espelho-nova{padding:6px 9px;border:1px solid #bcd4c7;border-radius:8px;background:#edf7f3;color:#173b2a;font:600 13px system-ui;min-height:36px}
+.fsj-quadro-espelho #tasks a.task{white-space:normal}
+.fsj-quadro-espelho #tasks .name{white-space:normal;overflow-wrap:anywhere}
+</style><link rel="stylesheet" href="./mobile-pages.css?v=20261020-board-footer-03"><script src="./daily-progress.js?v=20261021-1"></script><link rel="stylesheet" href="./fsj-hours-banner.css?v=20261105-restauracao-original-06"><script src="./fsj-hours-banner.js?v=20261129-05"></script><meta name="fsj-phone-version" content="20261101-navegacao-sem-rolagem-47"><script>
+if(window.parent===window||new URLSearchParams(location.search).get('espelho')!=='1'){
+ const interfaceCelular=document.createElement('script');
+ interfaceCelular.src='./celular/interface.min.js?v=20261105-menu-verde-aprovado-01';
+ interfaceCelular.async=false;
+ document.head.append(interfaceCelular);
+}
+</script><script src="./compartilhado/supervisao.min.js?v=20261031-supervisor-perfil-30" defer></script><style id="fsj-executor-biblioteca-v1">/* Apresentação móvel do modelo Biblioteca; ações e autenticação originais preservadas. */
 @media(max-width:700px){body{background:#f6f8f5!important}main{max-width:470px!important;margin:0 auto!important;padding:8px!important}.board,.card{border-radius:12px!important;box-shadow:none!important}.task,.action,button[type=submit]{border-radius:10px!important}a.task{border-left:5px solid #235d41!important}header{padding:12px!important}h1{font-size:21px!important} .footnav{background:#fff!important}}
 @media(max-width:700px){body.fsj-index-executor .fsj-task-legend,body.fsj-index-executor .foot>small{display:none!important}}
 @media(max-width:700px){body.fsj-index-executor #tasks{padding:4px 8px!important}body.fsj-index-executor #tasks a.task{min-height:36px!important;padding:5px 8px!important;margin:3px 0!important;gap:6px!important}body.fsj-index-executor #tasks .name{font-size:14px!important;line-height:1.2!important}body.fsj-index-executor #tasks .name small{margin-top:2px!important}body.fsj-index-executor .foot:has(#cancelamento:empty){display:none!important}}
-</style><script src="./fsj-espelho.js?v=20261129-04"></script></head><body class="fsj-task-board"><script>if(/^(executor|supervisor)$/.test(new URLSearchParams(location.search).get('fsj_index')||new URLSearchParams(location.hash.slice(1)).get('fsj_index')||'')){document.body.classList.add('fsj-index-execucao');if((new URLSearchParams(location.search).get('fsj_index')||new URLSearchParams(location.hash.slice(1)).get('fsj_index'))==='executor')document.body.classList.add('fsj-index-executor');}</script><main><div class="board"><div class="top"><a id="screenPrevious" data-fsj-screen-back hidden>Anterior</a><div class="brand"><img src="./icon-512.png" alt="Ícone da Fazenda São José"><div><h1>Fazenda São José</h1><strong>GESTÃO DE TAREFAS</strong></div></div><div id="meta" class="meta"></div></div><div class="stripe">TAREFAS EM ABERTO</div><p class="fsj-task-legend" aria-label="Significado das cores das tarefas"><span>Verde-escuro: concluída</span> · <span>Preto: em aberto</span> · <span>Azul: em andamento</span> · <span>Amarelo: pendente</span> · <span>Vermelho: prioritária</span> · <span>Vermelho pulsante: urgente</span></p><div id="content"><section class="tasks"><label for="boardSituation">Filtrar por situação</label><select id="boardSituation" style="width:100%;font:inherit;padding:9px"><option value="">Em aberto</option><option>Arquivado</option></select></section><div id="tasks" class="tasks"></div><div class="foot"><p id="cancelamento"></p><small>Toque no número Tar - yyyyyy para abrir os detalhes da tarefa.</small></div></div><div id="error" role="status">Carregando quadro...</div></div></main>
+</style><script src="./fsj-espelho.js?v=20261129-05"></script></head><body class="fsj-task-board"><script>const fsjQuadroEspelho=window.parent!==window&&new URLSearchParams(location.search).get("espelho")==="1";if(fsjQuadroEspelho)document.body.classList.add("fsj-quadro-espelho");if(/^(executor|supervisor)$/.test(new URLSearchParams(location.search).get('fsj_index')||new URLSearchParams(location.hash.slice(1)).get('fsj_index')||'')){document.body.classList.add('fsj-index-execucao');if((new URLSearchParams(location.search).get('fsj_index')||new URLSearchParams(location.hash.slice(1)).get('fsj_index'))==='executor')document.body.classList.add('fsj-index-executor');}</script><main><div class="board"><div class="top"><a id="screenPrevious" data-fsj-screen-back hidden>Anterior</a><div class="brand"><img src="./icon-512.png" alt="Ícone da Fazenda São José"><div><h1>Fazenda São José</h1><strong>GESTÃO DE TAREFAS</strong></div></div><div id="meta" class="meta"></div></div><div class="stripe">TAREFAS EM ABERTO</div><p class="fsj-task-legend" aria-label="Significado das cores das tarefas"><span>Verde-escuro: concluída</span> · <span>Preto: em aberto</span> · <span>Azul: em andamento</span> · <span>Amarelo: pendente</span> · <span>Vermelho: prioritária</span> · <span>Vermelho pulsante: urgente</span></p><div id="content"><section class="tasks"><label for="boardSituation">Filtrar por situação</label><select id="boardSituation" style="width:100%;font:inherit;padding:9px"><option value="">Em aberto</option><option>Arquivado</option></select></section><div id="tasks" class="tasks"></div><div class="foot"><p id="cancelamento"></p><small>Toque no número Tar - yyyyyy para abrir os detalhes da tarefa.</small></div></div><div id="error" role="status">Carregando quadro...</div></div></main>
 <footer style="padding:18px;text-align:center;font-size:12px;color:#546775">© 2026 UPCJr. Todos os direitos reservados. <a href="./direitos.html">Titularidade e condições de uso</a></footer><script src="./task-list-ui.js?v=20261020-label-archive-02"></script><script>
 function fsjBoardTaskNumber(code,frequency){if(!code)return 'Tarefa sem número';const m=String(code).trim().match(/^Tar\s*-\s*(\d+)$/i);const base=m?'Tar - '+m[1].padStart(7,'0'):String(code).replace(/^Tar\s*-\s*/i,'Tar - ');const suffix={pontual:'P',diaria:'D',semanal:'S',mensal:'M',trimestral:'T',semestral:'SM',anual:'A'}[String(frequency||'').toLowerCase()];return suffix?base+' '+suffix:base;}
 function fsjCompareTaskPriority(a,b){const rank=t=>{const p=String(t.prioridade||t.priority||'').trim().toLowerCase();if(p==='urgente')return 0;if(p==='prioritaria'||p==='prioritária')return 1;return ({andamento:2,aberto:3,pendente:4,concluida:5}[fsjEstado(t)]??3);};return rank(a)-rank(b);}
@@ -46,7 +62,7 @@ function fsjCalendarioConsulta(t){
 /* Isolamento de plataforma: os filtros pertencem somente ao INDEX celular. */
 function fsjMinhasTarefasCelular(){
  const mobile=window.matchMedia('(max-width:700px)').matches;
- return mobile&&document.body.classList.contains('fsj-index-execucao')&&['aberto','nao_cumpridas'].includes(fsjFiltro);
+ return (fsjQuadroEspelho||mobile)&&document.body.classList.contains('fsj-index-execucao')&&['aberto','nao_cumpridas'].includes(fsjFiltro);
 }
 let fsjCategoriaMinhasTarefas="periodicas";
 function fsjCategoriaDaTarefa(t){
@@ -59,7 +75,7 @@ function fsjFiltrosMinhasTarefas(target){
  for(const [key,label] of [['periodicas','Tarefas Periódicas'],['pontuais','Tarefas Pontuais'],['grupo','Tarefas de Grupo']]){
   const button=document.createElement('button');button.type='button';button.textContent=label;
   button.className='fsj-minhas-categoria';button.setAttribute('aria-pressed',String(fsjCategoriaMinhasTarefas===key));
-  button.onclick=()=>{fsjCategoriaMinhasTarefas=key;fsjRenderOpenTasks(window.fsjUltimasTarefasQuadro||[])};
+  button.onclick=()=>{fsjCategoriaMinhasTarefas=key;fsjRenderOpenTasks(window.fsjUltimasTarefasQuadro||[]);if(fsjQuadroEspelho)document.querySelector('.fsj-page-viewport')?.scrollTo(0,0)};
   nav.append(button);
  }
  target.append(nav);
@@ -81,7 +97,7 @@ function fsjRenderOpenTasks(tasks){
   if(fsjFiltro==='perguntas'||t.situacao==='Arquivado')return false;
   if(fsjFiltro==='nao_cumpridas')return t.fsj_nao_cumprida===true && (!fsjMesFiltro || String(t.periodo_inicio||'').startsWith(fsjMesFiltro));
   if(t.fsj_nao_cumprida===true)return false;
-  if(periodic)return true;
+  if(fsjQuadroEspelho||periodic)return true;
   return (document.body.classList.contains('fsj-index-execucao')?fsjEstado(t)!=='concluida':fsjEstado(t)===fsjFiltro)&&!t.respondido&&!t.respondido_em&&!t.concluida&&!t.concluida_em;
  }).filter(t=>!fsjMinhasTarefasCelular()||fsjCategoriaDaTarefa(t)===fsjCategoriaMinhasTarefas).sort(fsjCompareTaskPriority);
  if(!visible.length){const empty=document.createElement('p');empty.className='empty';empty.textContent=fsjFiltro==='perguntas'?'Os registros de perguntas ainda não estão disponíveis neste quadro.':'Nenhuma tarefa nesta situação.';target.append(empty);return;}
@@ -93,14 +109,17 @@ function fsjRenderOpenTasks(tasks){
    const a=document.createElement('a');a.className='task'+(t.grupo_id?' fsj-group-task':'');a.href='./responder.html#token='+encodeURIComponent(t.token)+'&quadro='+encodeURIComponent(token);
    const name=document.createElement('span');name.className='name';
    const code=document.createElement('strong');code.textContent=fsjTaskListLabel(t.codigo_tarefa,t.tarefa,t.periodicidade);
-   if(t.somente_leitura){a.href='#';a.onclick=event=>{event.preventDefault();const previous=a.nextElementSibling;if(previous?.dataset.fsjCalendar==='1'){previous.remove();return}const calendar=fsjCalendarioConsulta(t);calendar.dataset.fsjCalendar='1';a.after(calendar);};}
+   if(fsjQuadroEspelho){
+    a.href='#';
+    a.onclick=event=>{event.preventDefault();window.parent.postMessage({tipo:'fsj-espelho-detalhe',indice:t.indiceEspelho},location.origin);};
+   }else if(t.somente_leitura){a.href='#';a.onclick=event=>{event.preventDefault();const previous=a.nextElementSibling;if(previous?.dataset.fsjCalendar==='1'){previous.remove();return}const calendar=fsjCalendarioConsulta(t);calendar.dataset.fsjCalendar='1';a.after(calendar);};}
    name.append(code);fsjApplyTaskColor(name,t.prioridade,t.situacao,t.execucao?.estado==='em_andamento');
    if(fsjFiltro==='aberto'&&t.token&&['semanal','quinzenal','mensal','trimestral','semestral','anual'].includes(String(t.periodicidade||'').toLowerCase())){
     const period=document.createElement('small');period.style.cssText='display:block;font-size:11px;line-height:1.2;text-decoration:none;font-weight:500';name.append(period);
     fsjOpenPeriod(t.token).then(p=>{if(p&&!p.concluido&&!p.oculto&&p.inicio&&p.fim){const fmt=d=>d.split('-').reverse().join('/');period.textContent=fmt(p.inicio)+' – '+fmt(p.fim);}else period.remove();}).catch(()=>period.remove());
    }
    a.setAttribute('aria-label',code.textContent+' — abrir detalhes');a.append(name);
-   if(t.grupo_id){const participants=document.createElement('small');participants.style.cssText='display:block;font-size:12px;margin-top:5px;line-height:1.4';participants.textContent='Participantes: '+((t.participantes||[]).join(', ')||'Não informados');name.append(participants);}
+   if(t.grupo_id&&(!fsjQuadroEspelho||t.participantes?.length)){const participants=document.createElement('small');participants.style.cssText='display:block;font-size:12px;margin-top:5px;line-height:1.4';participants.textContent='Participantes: '+((t.participantes||[]).join(', ')||'Não informados');name.append(participants);}
    if(t.progresso_mensal){const progress=document.createElement('span');progress.className='status';progress.style.whiteSpace='nowrap';progress.textContent=t.progresso_mensal.rotulo;progress.title=FSJDaily.hint(t.progresso_mensal);a.append(progress);}
    target.append(a);
   }
@@ -121,7 +140,31 @@ const enviadoEm=params.get('enviado_em');
 document.getElementById('cancelamento').textContent=params.get('cancelada')==='1'?'MENSAGEM ANTERIOR CANCELADA':'';
 async function load(){const error=document.getElementById('error');if(!token){error.textContent='Link inválido. Solicite o quadro do dia ao gestor.';return}try{const r=await fetch('https://awrxnzbfrsaurzpunuko.supabase.co/functions/v1/resposta-tarefa',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action:'board',token,situacao:fsjFiltro==='nao_cumpridas'?'nao_cumpridas':document.getElementById('boardSituation').value})});const d=await r.json();if(!r.ok){const e=Error(d.erro||'Não foi possível abrir o quadro.');e.codigo=d.codigo;throw e;}if(d.visitante===true||d.simulador===true){location.replace('./visitante.html');return;}const [y,m,day]=d.dia.split('-');const date=day+'/'+m+'/'+y;document.getElementById('meta').innerHTML='';const p1=document.createElement('p'),p2=document.createElement('p');const sent=enviadoEm?new Date(enviadoEm):null;p1.textContent=sent&&!Number.isNaN(sent.getTime())?'Envio: '+sent.toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Tarefas do dia: '+date;p2.textContent='Responsável: '+d.responsavel;document.getElementById('meta').append(p1,p2);window.fsjUltimasTarefasQuadro=d.tarefas;fsjRenderOpenTasks(d.tarefas);error.style.display='none';document.getElementById('content').style.display='grid'}catch(e){error.textContent=e.message;error.style.display='';if(e.codigo==='dia_de_folga')window.FSJEspelho?.link(error,token);}}
 document.getElementById('boardSituation').addEventListener('change',()=>{document.querySelector('.stripe').textContent=document.getElementById('boardSituation').value==='Arquivado'?'TAREFAS ARQUIVADAS':fsjTituloFiltro();load();});
-document.querySelector('.stripe').textContent=fsjTituloFiltro();load();setInterval(()=>{if(!document.hidden)load()},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+if(fsjQuadroEspelho){
+ document.querySelector('.stripe').textContent='Minhas Tarefas';
+ window.addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.source!==window.parent||event.data?.tipo!=='fsj-espelho-tarefas')return;
+  const dados=event.data.dados;
+  if(!Array.isArray(dados?.tarefas)||window.fsjUltimasTarefasQuadro)return;
+  const meta=document.getElementById('meta');
+  const pessoa=document.createElement('p');
+  pessoa.textContent='Responsável: '+dados.responsavel;
+  const consulta=document.createElement('p');
+  consulta.textContent=dados.perfil+' · Somente consulta · '+dados.dia.split('-').reverse().join('/');
+  const nova=document.createElement('button');
+  nova.type='button';nova.id='fsj-espelho-nova';nova.textContent='Nova consulta';
+  nova.onclick=()=>window.parent.postMessage({tipo:'fsj-espelho-nova'},location.origin);
+  meta.replaceChildren(pessoa,consulta,nova);
+  window.fsjUltimasTarefasQuadro=dados.tarefas.map((t,indice)=>({
+   ...t,tarefa:t.descricao,grupo_id:t.grupo_id||(t.grupo?'grupo':null),indiceEspelho:indice
+  }));
+  document.getElementById('error').hidden=true;
+  document.getElementById('content').style.display='block';
+  fsjRenderOpenTasks(window.fsjUltimasTarefasQuadro);
+ });
+}else{
+ document.querySelector('.stripe').textContent=fsjTituloFiltro();load();setInterval(()=>{if(!document.hidden)load()},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+}
 </script><script src="./mobile-pages.js?v=20261027-rodape-isolado-06"></script><script src="./task-reminders.js?v=20261018-avisos-01"></script><script src="./board-videos.js?v=20261105-tv-aviso-02"></script><script src="./compartilhado/cabecalho-navegacao.js?v=20261106-sair-sem-duplicacao-03"></script><script>/* Somente no quadro individual aberto pelo Index aprovado: suprimir o atalho duplicado injetado por modulos legados. */
 (()=>{if(!document.body.classList.contains('fsj-index-execucao'))return;const clean=()=>{for(const el of document.querySelectorAll('a,button')){if((el.textContent||'').trim().toUpperCase()==='TAREFAS DE TERCEIROS')el.remove()}};const observer=new MutationObserver(clean);observer.observe(document.body,{childList:true,subtree:true});clean()})();
 </script></body></html>

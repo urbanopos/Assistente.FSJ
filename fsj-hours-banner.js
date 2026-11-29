@@ -1,5 +1,6 @@
 /* Aviso de expediente; mantém a autorização e os perfis sob controle do servidor. */
 (()=>{
+ if(window.parent!==window&&location.pathname.endsWith('/quadro.html')&&new URLSearchParams(location.search).get('espelho')==='1')return;
  const endpoint=/^https:\/\/awrxnzbfrsaurzpunuko\.supabase\.co\/functions\/v1\/(resposta-tarefa|supervisao)(?:\?|$)/;
  const nativeFetch=window.fetch.bind(window);
  let lastOpen=null,ownerExempt=false,diagnosticEnabled=false,diagnosticChecking=false,diagnosticLastCheck=0;

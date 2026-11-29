@@ -1064,3 +1064,9 @@ Testes de navegador com credenciais fictícias cobriram sessão vencida, somente
 ### Reabertura do espelho após autenticação recusada
 
 A versão web `20261129-04` usa um endereço versionado nos atalhos do espelho para reduzir a reutilização de cópias antigas pelo navegador. Se a renovação não puder recuperar a sessão do Proprietário, **Reabrir sessão do Proprietário** abre o painel em outra aba. Ao voltar ao espelho depois de autenticar, a consulta é retomada com o link do executor que ficou preenchido. Os testes com credenciais fictícias cobriram a resposta HTTP 401, a renovação, a reabertura em outra aba e a consulta de Gestor. O ponto de recuperação web é `9835095`. A conferência no aparelho do Proprietário fica pendente.
+
+### Tela Minhas Tarefas no espelho
+
+Na versão web `20261129-05`, o espelho abre o próprio quadro **Minhas Tarefas** do executor escolhido. Ele usa as mesmas categorias **Tarefas Periódicas**, **Tarefas Pontuais** e **Tarefas de Grupo**, o rótulo com código e trecho da descrição, as cores e a prioridade da lista do executor. O quadro recebe as tarefas que o servidor autorizou ao Proprietário ou Gestor e encaminha os cliques para os detalhes somente leitura. O acesso espelho conserva **Nova consulta** e o rodapé paginado.
+
+O teste no navegador, com dados fictícios, verificou o quadro original no espelho, filtros, rótulos, cores e paginação em três tamanhos de tela. A recuperação web usa a referência `ad5c633`. A conferência no aparelho do Proprietário fica pendente.

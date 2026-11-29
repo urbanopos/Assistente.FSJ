@@ -5,7 +5,7 @@
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="referrer" content="no-referrer">
  <meta http-equiv="Cache-Control" content="no-store">
- <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://awrxnzbfrsaurzpunuko.supabase.co; img-src 'self'; form-action 'none'; base-uri 'none'">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://awrxnzbfrsaurzpunuko.supabase.co; frame-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
  <title>Espelho do executor | Fazenda São José</title>
  <style>
   *{box-sizing:border-box}
@@ -26,16 +26,15 @@
   #credencial summary{cursor:pointer;padding:4px 0}
   #abrir{margin-top:6px}
   #status{margin:0;font-size:.9rem}
-  #resultado,#detalhe{display:flex;flex:1;min-height:0;flex-direction:column;gap:8px}
+  #detalhe{display:flex;flex:1;min-height:0;flex-direction:column;gap:8px}
+  #resultado{position:fixed;inset:0;width:min(100%,640px);height:100%;height:100dvh;margin:auto;border:0}
+  #resultado.recolhido{visibility:hidden;pointer-events:none}
+  main:has(#resultado:not([hidden]):not(.recolhido))>header{visibility:hidden}
   .cabecalho-consulta{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .cabecalho-consulta h2{overflow-wrap:anywhere}
   .secundario{background:#edf7f3;color:#173b2a;border:1px solid #bcd4c7;font-size:.9rem;flex:none}
   .meta{margin:0;font-size:.86rem;color:#466656}
-  .fsj-page-viewport,#texto-detalhe{flex:1;min-height:0;overflow:hidden}
-  #tarefas{list-style:none;margin:0;padding:0}
-  #tarefas li{margin:0 0 6px}
-  .tarefa{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;color:#173b2a;background:#fff;border:1px solid #cbded6;text-align:left;overflow-wrap:anywhere}
-  .tarefa small{color:#466656;font-size:.82rem;font-weight:500}
+  #texto-detalhe{flex:1;min-height:0;overflow:hidden}
   #colunas-detalhe{height:100%;column-width:var(--largura-pagina);column-gap:0;column-fill:auto;white-space:pre-wrap;overflow-wrap:anywhere;orphans:1;widows:1}
   #paginador{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:8px;text-align:center;padding-top:6px;border-top:1px solid #cbded6}
   #paginador button{font-size:1.35rem;padding:4px}
@@ -45,9 +44,8 @@
    #consulta p{margin:4px 0}
   }
  </style>
- <script defer src="./fsj-espelho.js?v=20261129-04"></script>
- <script defer src="./celular/paginas-de-tarefas.js?v=20261129-01"></script>
- <script defer src="./espelho-executor.js?v=20261129-04"></script>
+ <script defer src="./fsj-espelho.js?v=20261129-05"></script>
+ <script defer src="./espelho-executor.js?v=20261129-05"></script>
 </head>
 <body>
  <main>
@@ -65,14 +63,7 @@
   </form>
   <p id="status" role="status"></p>
   <a id="acesso-proprietario" href="./index.html" target="_blank" rel="noopener noreferrer" hidden>Reabrir sessão do Proprietário</a>
-  <section id="resultado" hidden>
-   <div class="cabecalho-consulta">
-    <h2 id="responsavel" tabindex="-1"></h2>
-    <button id="nova-consulta" class="secundario" type="button">Nova consulta</button>
-   </div>
-   <p id="perfil" class="meta"></p>
-   <div class="fsj-page-viewport"><ul id="tarefas"></ul></div>
-  </section>
+  <iframe id="resultado" title="Minhas Tarefas do executor selecionado" sandbox="allow-scripts allow-same-origin" hidden></iframe>
   <section id="detalhe" hidden>
    <div class="cabecalho-consulta">
     <h2 id="codigo-detalhe" tabindex="-1"></h2>

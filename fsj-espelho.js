@@ -1,6 +1,6 @@
 (() => {
  const pagina = new URL('espelho-executor.html', document.currentScript.src);
- pagina.searchParams.set('v', '20261129-04');
+ pagina.searchParams.set('v', '20261129-05');
  const chaveGestor = 'fsj_espelho_gestor';
 
  function guardarGestor(token) {

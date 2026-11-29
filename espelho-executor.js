@@ -25,16 +25,12 @@
  const detalhe = document.getElementById('detalhe');
  const texto = document.getElementById('texto-detalhe');
  const colunas = document.getElementById('colunas-detalhe');
- const lista = document.getElementById('tarefas');
- const responsavel = document.getElementById('responsavel');
  const paginador = document.getElementById('paginador');
  const anterior = document.getElementById('anterior');
  const seguinte = document.getElementById('seguinte');
  const pagina = document.getElementById('pagina');
- let paginaLista = 0;
  let paginaDetalhe = 0;
- let ultimoBotao = null;
- let tarefas = [];
+ let quadroDados = null;
 
  function paginarDetalhe() {
   if (detalhe.hidden || !texto.clientWidth || !texto.clientHeight) return;
@@ -50,14 +46,14 @@
 
  new ResizeObserver(paginarDetalhe).observe(texto);
 
- function mostrarDetalhe(tarefa, origem) {
-  FSJMobileTaskPages.clear(lista);
-  ultimoBotao = origem;
+ function mostrarDetalhe(tarefa) {
   paginaDetalhe = 0;
-  result.hidden = true;
+  result.classList.add('recolhido');
+  result.inert = true;
+  paginador.hidden = false;
   detalhe.hidden = false;
   const titulo = document.getElementById('codigo-detalhe');
-  titulo.textContent = tarefa.codigo_tarefa || 'Tarefa';
+  titulo.textContent = result.contentWindow.fsjTaskNumber(tarefa.codigo_tarefa,tarefa.periodicidade);
   document.getElementById('meta-detalhe').textContent = [
    tarefa.situacao, tarefa.periodicidade, tarefa.prioridade, tarefa.grupo ? 'Grupo' : 'Individual'
   ].filter(Boolean).join(' · ');
@@ -70,56 +66,47 @@
 
  function mostrarLista() {
   detalhe.hidden = true;
-  result.hidden = false;
-  paginador.hidden = tarefas.length === 0;
-  status.textContent = tarefas.length ? '' : 'Nenhuma tarefa em aberto para este acesso.';
-  if (!tarefas.length) return;
-  FSJMobileTaskPages.bind({
-   key: lista, list: lista, pager: paginador, cards: [...lista.children], page: paginaLista,
-   afterPage(index) {
-    paginaLista = index;
-    if (!ultimoBotao) return;
-    (ultimoBotao.getClientRects().length ? ultimoBotao : responsavel).focus({ preventScroll: true });
-    ultimoBotao = null;
-   }
-  });
+  paginador.hidden = true;
+  result.classList.remove('recolhido');
+  result.inert = false;
+  result.contentWindow.focus();
  }
 
  function render(data) {
-  responsavel.textContent = data.responsavel;
-  document.getElementById('perfil').textContent = data.perfil + ' · Somente consulta · ' + data.dia.split('-').reverse().join('/');
-  tarefas = data.tarefas;
-  paginaLista = 0;
-  lista.replaceChildren();
-  for (const tarefa of tarefas) {
-   const item = document.createElement('li');
-   const link = document.createElement('button');
-   link.type = 'button';
-   link.className = 'tarefa';
-   const codigo = document.createElement('strong');
-   codigo.textContent = tarefa.codigo_tarefa || 'Tarefa';
-   const situacao = document.createElement('small');
-   situacao.textContent = tarefa.situacao || '';
-   link.append(codigo, situacao);
-   link.addEventListener('click', () => mostrarDetalhe(tarefa, link));
-   item.append(link);
-   lista.append(item);
-  }
+  quadroDados = data;
   form.hidden = true;
-  mostrarLista();
-  responsavel.focus({ preventScroll: true });
+  status.textContent = '';
+  result.hidden = false;
+  result.src = './quadro.html?fsj_index=executor&espelho=1&v=20261129-05';
  }
 
- document.getElementById('voltar-tarefas').addEventListener('click', mostrarLista);
- document.getElementById('nova-consulta').addEventListener('click', () => {
-  FSJMobileTaskPages.clear(lista);
+ result.addEventListener('load', () => {
+  if (quadroDados && !result.hidden) {
+   result.contentWindow.postMessage({tipo:'fsj-espelho-tarefas',dados:quadroDados},location.origin);
+  }
+ });
+
+ function novaConsulta() {
+  quadroDados = null;
   result.hidden = true;
-  paginador.hidden = true;
+  result.removeAttribute('src');
   status.textContent = '';
   form.hidden = false;
   executor.focus({ preventScroll: true });
   executor.select();
+ }
+
+ window.addEventListener('message', event => {
+  if (!quadroDados || result.hidden || !detalhe.hidden ||
+      event.origin !== location.origin || event.source !== result.contentWindow) return;
+  const dados = event.data;
+  if (dados?.tipo === 'fsj-espelho-nova') novaConsulta();
+  if (dados?.tipo === 'fsj-espelho-detalhe' && Number.isInteger(dados.indice) && quadroDados.tarefas[dados.indice]) {
+   mostrarDetalhe(quadroDados.tarefas[dados.indice]);
+  }
  });
+
+ document.getElementById('voltar-tarefas').addEventListener('click', mostrarLista);
 
  async function renovarSessao(jwtAnterior) {
   const jwtSalvo = localStorage.getItem('fsj_access_token');
