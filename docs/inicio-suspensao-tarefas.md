@@ -70,4 +70,4 @@ A versão web `20261129-04` usa um endereço versionado nos atalhos do espelho p
 
 Na versão web `20261129-05`, o espelho abre o próprio quadro **Minhas Tarefas** do executor escolhido. Ele usa as mesmas categorias **Tarefas Periódicas**, **Tarefas Pontuais** e **Tarefas de Grupo**, o rótulo com código e trecho da descrição, as cores e a prioridade da lista do executor. O quadro recebe as tarefas que o servidor autorizou ao Proprietário ou Gestor e encaminha os cliques para os detalhes somente leitura. O acesso espelho conserva **Nova consulta** e o rodapé paginado.
 
-O teste no navegador, com dados fictícios, verificou o quadro original no espelho, filtros, rótulos, cores e paginação em três tamanhos de tela. A recuperação web usa a referência `ad5c633`. A conferência no aparelho do Proprietário fica pendente.
+O teste no navegador, com dados fictícios, verificou o quadro original no espelho, filtros, rótulos, cores e paginação em três tamanhos de tela. A recuperação web usa a referência `ad5c633`. Urbano confirmou a validação da alteração em 29/11/2026 na versão web `20261129-05`, commit `9339145`.
