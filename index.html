@@ -17,7 +17,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FSJ</title>
-<meta name="fsj-build" content="20261122-demanda-v43">
+<meta name="fsj-build" content="20261129-paginas-tarefas-celular-01">
 <meta name="theme-color" content="#e2f6fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FSJ">
@@ -813,7 +813,7 @@ async function copiarLinkReserva(){
  try{if(!navigator.clipboard?.writeText)throw Error('Clipboard indisponivel');await navigator.clipboard.writeText(link);status.textContent='Link copiado. Cole na mensagem que desejar enviar.';}
  catch{status.replaceChildren(document.createTextNode('Copie este link: '));const input=document.createElement('input');input.value=link;input.readOnly=true;input.setAttribute('aria-label','Link do Assistente FSJ.VM');status.append(input);input.focus();input.select();}
 }
-const FSJ_BUILD='20261117-execucao-periodicas-padrao-02';
+const FSJ_BUILD='20261129-paginas-tarefas-celular-01';
 const fsjDataHora=x=>new Date(x).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const fsjAbertoEm=new Date();
 ultimaAtualizacao.textContent='Verificando atualização…';
@@ -2055,6 +2055,8 @@ function fsjRenderTarefasPorSituacao(){
  const filter=document.getElementById('fsjResumoPessoaFiltro'),count=document.getElementById('fsjResumoSituacaoContagem');
  if(!box||!title||!filter||!count)return;
  const screen=document.getElementById('tarefasPorSituacao');
+ const taskPages=window.FSJMobileTaskPages;
+ taskPages?.clear(screen);
  const status=window.fsjFiltroResumoSituacao||'Em aberto';
  const mobileOwner=(window.FSJ_PLATFORM?.platform==='celular'||window.matchMedia('(max-width:700px)').matches)&&window.fsjOwnerVerified===true;
  const tabs=document.getElementById('fsjResumoTiposMobile');
@@ -2075,7 +2077,8 @@ function fsjRenderTarefasPorSituacao(){
   }
  }
  const completed=mobileOwner&&status==='Concluída';
- const paginate=mobileOwner&&(status==='Em aberto'||completed);
+ const adaptive=mobileOwner&&window.FSJ_PLATFORM?.platform!=='desktop'&&!!taskPages;
+ const paginate=mobileOwner&&(status==='Em aberto'||completed||adaptive);
  screen.classList.toggle('fsj-owner-open-tasks',paginate);
  let pager=document.getElementById('fsjOpenTasksPager');
  if(pager)pager.hidden=true;
@@ -2153,7 +2156,7 @@ function fsjRenderTarefasPorSituacao(){
   }
   const indicator=document.createElement('span');indicator.setAttribute('aria-live','polite');pager.lastElementChild.before(indicator);
  }
- pager.setAttribute('aria-label',completed?'Páginas de tarefas concluídas':'Páginas de tarefas em aberto');
+ pager.setAttribute('aria-label',completed?'Páginas de tarefas concluídas':status==='Em aberto'?'Páginas de tarefas em aberto':'Páginas de tarefas por situação');
  // O paginador fica fora da área que o paginador genérico usa como viewport.
  if(pager.parentElement!==screen)screen.append(pager);
  const [previous,indicator,next]=pager.children;
@@ -2161,12 +2164,10 @@ function fsjRenderTarefasPorSituacao(){
  const ordered=completed?visible:individual.concat(groups);
  const totalPages=Math.max(1,Math.ceil(ordered.length/pageSize));
  let page=pager.dataset.person===filter.value&&pager.dataset.status===status&&pager.dataset.tipo===tipo?Number(pager.dataset.page||0):0;
- page=Math.min(page,totalPages-1);
  pager.dataset.person=filter.value;
  pager.dataset.status=status;
  pager.dataset.tipo=tipo||'';
- function showPage(){
-  const items=ordered.slice(page*pageSize,(page+1)*pageSize);
+ function renderItems(items){
   const personal=items.filter(t=>!t.groupId),collective=items.filter(t=>!!t.groupId);
   box.replaceChildren();
   if(completed){
@@ -2177,7 +2178,19 @@ function fsjRenderTarefasPorSituacao(){
    if(personal.length)renderSection('Tarefas individuais',personal,individual.length);
    if(collective.length)renderSection('Tarefas de grupo',collective,groups.length);
   }
-  if(!items.length)box.textContent=completed?'Nenhuma tarefa concluída para o filtro selecionado.':'Nenhuma tarefa em aberto para o filtro selecionado.';
+  if(!items.length)box.textContent=completed?'Nenhuma tarefa concluída para o filtro selecionado.'
+   :status==='Em aberto'?'Nenhuma tarefa em aberto para o filtro selecionado.':'Nenhuma tarefa nesta situação para o filtro selecionado.';
+ }
+ if(adaptive){
+  renderItems(ordered);
+  pager.hidden=false;
+  taskPages.bind({key:screen,list:box,pager,cards:[...box.querySelectorAll('section > article')],page,grouped:true,
+   afterPage:index=>{pager.dataset.page=String(index);}});
+  return;
+ }
+ page=Math.min(page,totalPages-1);
+ function showPage(){
+  renderItems(ordered.slice(page*pageSize,(page+1)*pageSize));
   pager.dataset.page=String(page);
   indicator.textContent=(page+1)+' / '+totalPages;
   previous.disabled=page===0;
@@ -2396,6 +2409,7 @@ function fsjRenderTarefasEmExecucao(){
  box.replaceChildren();
  if(window.fsjOwnerVerified!==true){box.textContent='Consulta exclusiva do Proprietário autenticado.';return;}
  const page=document.getElementById('tarefasEmExecucao');
+ window.FSJMobileTaskPages?.clear(page);
  const desktop=true; // Mesma logica de filtros e tarefas para o Proprietario em ambas plataformas
  const desktopOwner=window.matchMedia('(min-width:701px)').matches&&window.FSJ_PLATFORM?.platform!=='celular';
  page.classList.toggle('fsj-owner-execution-desktop',desktopOwner);
@@ -2605,7 +2619,6 @@ function fsjRenderTarefasEmExecucao(){
  const filterKey=[psel.value,gsel?.value||'',category,document.getElementById('fsjExecucaoStatus')?.value??'Em aberto',busca].join('|');
  const priorKey=box.dataset.fsjFilterKey;
  let pageIndex=priorKey===filterKey?Number(box.dataset.fsjPageIndex||0):0;
- pageIndex=Math.max(0,Math.min(pageIndex,pages-1));
  box.dataset.fsjFilterKey=filterKey;
  let pager=document.getElementById('fsjExecucaoPaginador');
  if(!pager){pager=document.createElement('nav');pager.id='fsjExecucaoPaginador';pager.setAttribute('aria-label','Navegação das tarefas em execução');box.after(pager);}else if(pager.previousElementSibling!==box){box.after(pager);}
@@ -2614,6 +2627,24 @@ function fsjRenderTarefasEmExecucao(){
  const back=document.createElement('button'),forward=document.createElement('button'),counter=document.createElement('strong');
  back.type=forward.type='button';back.textContent='←';forward.textContent='→';
  for(const button of [back,forward])button.style.cssText='min-width:48px;min-height:44px;background:#175b40;color:white;border:0;border-radius:9px;font-size:22px';
+ const taskPages=window.FSJMobileTaskPages;
+ if(taskPages&&window.FSJ_PLATFORM?.platform==='celular'&&window.matchMedia('(max-width:700px)').matches){
+  for(const section of box.querySelectorAll('section')){if(!section.querySelector('article'))section.hidden=true;}
+  pager.replaceChildren(back,counter,forward);pager.hidden=false;
+  let resizePages;
+  resizePages=taskPages.bind({key:page,list:box,pager,cards,page:pageIndex,grouped:true,afterPage:(index,visible)=>{
+   box.dataset.fsjPageIndex=String(index);
+   back.style.opacity=back.disabled?'.45':'1';forward.style.opacity=forward.disabled?'.45':'1';
+   for(const card of visible){
+    const periods=card.querySelector('[data-fsj-open-periods]');
+    if(!periods?.fsjLoad)continue;
+    const load=periods.fsjLoad;periods.fsjLoad=null;
+    Promise.resolve(load()).finally(()=>{if(periods.isConnected)resizePages();});
+   }
+  }});
+  return;
+ }
+ pageIndex=Math.max(0,Math.min(pageIndex,pages-1));
  function showPage(){
   cards.forEach((card,i)=>{card.hidden=i<pageIndex*perPage||i>=(pageIndex+1)*perPage;card.style.display=card.hidden?'none':'';if(!card.hidden){const p=card.querySelector('[data-fsj-open-periods]');if(p?.fsjLoad){const load=p.fsjLoad;p.fsjLoad=null;load();}}});
   box.querySelectorAll('section').forEach(section=>{section.hidden=![...section.querySelectorAll('article')].some(card=>!card.hidden);section.style.display=section.hidden?'none':'';});
@@ -3018,7 +3049,8 @@ setInterval(()=>{fsjApplyUpdate();fsjCheckUpdate()},60000);
 
 </script><script src="./calendar-records.js?v=20261105-relatorio-mensal-11"></script><script src="./weekly-off-manager.js?v=20261108-perfil-central-04"></script><script src="./supervisor-manager.js?v=20261026-supervisor-coluna-06"></script><script src="./proprietario.js?v=20261029-titular-15"></script>
 <script src="./task-periods.js?v=20261117-conclusao-por-periodo-02"></script>
-<script src="./celular/ocorrencias-proprietario.js?v=20261117-calendarios-folgas-oficiais-01"></script>
+<script src="./celular/paginas-de-tarefas.js?v=20261129-01"></script>
+<script src="./celular/ocorrencias-proprietario.js?v=20261129-paginas-01"></script>
 <script src="./celular/conclusoes-proprietario.js?v=20261113-concluidas-proprietario-01"></script>
 <script src="./mobile-pages.js?v=20261122-registro-unico-09"></script>
 <script src="./selection-lists.js?v=20261018-integrantes"></script>
@@ -4681,6 +4713,8 @@ window.addEventListener('resize',()=>{if(overlay&&!mobile())close()});
  }
  function render(){
   const box=init();if(!box)return;
+  const taskPages=window.FSJMobileTaskPages;
+  taskPages?.clear(box);
   box.replaceChildren();
   document.getElementById('fsjDemandasTipoTabs')?.remove();
   const tabs=document.createElement('div');tabs.id='fsjDemandasTipoTabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Tipo de tarefa');
@@ -4689,9 +4723,12 @@ window.addEventListener('resize',()=>{if(overlay&&!mobile())close()});
   if(!document.getElementById('demandaFuncionario')?.value){return;}
   const visible=all.filter(t=>category==='grupo'?!!t.groupId:!t.groupId&&(category==='pontuais'?fsjFrequency(t)==='pontual':fsjFrequency(t)!=='pontual')).sort((a,b)=>{const rank=t=>{const p=String(t.priority||t.prioridade||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const st=String(t.centralStatus||t.status||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return p==='urgente'?0:p==='prioritaria'||p==='prioritario'?1:st==='em andamento'||st==='iniciada'?2:3};return rank(a)-rank(b)});
   if(!visible.length){const p=document.createElement('p');p.textContent='Nenhuma tarefa encontrada nesta categoria para a pessoa e situação selecionadas.';box.append(p);return;}
-  const pageSize=2; // Dois cartões por página, conforme validação solicitada pelo proprietário
-  const total=Math.ceil(visible.length/pageSize);current=Math.max(0,Math.min(current,total-1));
-  for(const task of visible.slice(current*pageSize,(current+1)*pageSize)){
+  const adaptive=taskPages&&window.FSJ_PLATFORM?.platform==='celular'&&window.matchMedia('(max-width:1000px)').matches;
+  const pageSize=2;
+  const total=Math.ceil(visible.length/pageSize);
+  if(!adaptive)current=Math.max(0,Math.min(current,total-1));
+  const items=adaptive?visible:visible.slice(current*pageSize,(current+1)*pageSize);
+  for(const task of items){
    const article=document.createElement('article');article.className='fsj-dm-card';if(typeof fsjApplyTaskColor==='function')fsjApplyTaskColor(article,task.priority||task.prioridade,task.centralStatus||task.status);
    const title=document.createElement('strong');const frequencyCode=({pontual:'P',diaria:'D',semanal:'S',quinzenal:'Q',mensal:'M',trimestral:'T',semestral:'E',anual:'A'})[fsjFrequency(task)]||'P';title.textContent=String(task.code||'Tarefa').replace(/\s+[PDSQMTEA]$/i,'')+' '+frequencyCode+' — '+(task.text||task.description||task.descricao||'');
    const meta=document.createElement('p');meta.textContent='Situação: '+(task.centralStatus||task.status||'Não informada')+' · '+(task.groupId?'Grupo':'Individual');
@@ -4705,6 +4742,8 @@ window.addEventListener('resize',()=>{if(overlay&&!mobile())close()});
   const next=document.createElement('button');next.type='button';next.textContent='→';next.disabled=current===total-1;
   prev.onclick=()=>{current--;render()};next.onclick=()=>{current++;render()};
   nav.append(prev,count,next);box.append(nav);
+  if(adaptive)taskPages.bind({key:box,list:box,pager:nav,cards:[...box.querySelectorAll('.fsj-dm-card')],page:current,
+   afterPage:index=>{current=index;}});
  }
  window.fsjRenderDemandasCards=function(individuais,grupos,responsavel){
   const key=responsavel+'|'+(document.getElementById('demandaSituacao')?.value||'')+'|'+(document.getElementById('demandaMesAno')?.value||'');
@@ -4807,7 +4846,8 @@ window.addEventListener('resize',()=>{if(overlay&&!mobile())close()});
  body.fsj-registro-proprietario #novaTarefa>.muted:last-of-type{display:none!important}
 }
 </style>
-<script id="fsjRegistroVisibilidade20261122">
+<!-- Registro histórico. Preservar o comportamento da versão anterior, em que este bloco não rodava. -->
+<script id="fsjRegistroVisibilidade20261122" type="text/plain">
 (function(){
  function apply(){
   if(window.FSJ_PLATFORM?.platform!=='celular'||window.fsjOwnerVerified!==true)return;
@@ -4819,7 +4859,7 @@ window.addEventListener('resize',()=>{if(overlay&&!mobile())close()});
    if(b.id==='taskSaveBtn')continue;
    const label=(b.textContent||'').trim();
    const hint=[b.getAttribute('aria-label'),b.getAttribute('title'),b.getAttribute('onclick')].filter(Boolean).join(' ');
-   if(/^([🎙🎤🎧\\s]*voz|ditar demanda|gravar voz)$/i.test(label)||/voz|microfone|ditar|listen\\(/i.test(hint))b.style.setProperty('display','none','important');
+   if(/^([🎙🎤🎧\s]*voz|ditar demanda|gravar voz)$/i.test(label)||/voz|microfone|ditar|listen\(/i.test(hint))b.style.setProperty('display','none','important');
   }
   // Ajuste específico do campo Demanda, em Individual e Grupo.
   const demand=document.getElementById('taskText');

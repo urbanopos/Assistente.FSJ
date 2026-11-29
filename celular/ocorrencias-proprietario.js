@@ -243,6 +243,9 @@
   count.setAttribute('aria-live','polite');pager.append(prev,count,next);pager.hidden=true;
   box.replaceChildren(fields,status,list);
   const screen=box.closest('#fsjNaoCumpridas');
+  const taskPages=window.FSJMobileTaskPages;
+  const adaptive=taskPages&&window.FSJ_PLATFORM?.platform==='celular';
+  taskPages?.clear(screen);
   screen.querySelector('.fsj-occurrence-pager')?.remove();
   screen.append(pager);
   let snapshot, monthLoaded, page=0, generation=0;
@@ -250,10 +253,11 @@
    if(!snapshot||!authorized())return;
    const result=report(snapshot.base,snapshot.planned,person.value,formatDay.format(new Date()));
    const total=Math.max(1,Math.ceil(result.entries.length/2));
-   page=Math.min(page,total-1);
+   if(!adaptive)page=Math.min(page,total-1);
    list.replaceChildren();
    status.textContent=result.entries.length?'Tarefas ou responsáveis com atraso: '+result.entries.length:'Nenhuma ocorrência periódica fora do prazo neste mês.';
-   for(const item of result.entries.slice(page*2,page*2+2)){
+   const items=adaptive?result.entries:result.entries.slice(page*2,page*2+2);
+   for(const item of items){
     const card=el('article','','fsj-occurrence-card');
     const button=el('button',(item.task.codigo_tarefa||'Tarefa')+' — '+item.task.descricao,'fsj-occurrence-open');
     button.type='button';button.onclick=()=>showCalendar(item,result,monthLoaded,person.value,button);
@@ -261,10 +265,16 @@
     card.append(button,el('p',who+' · '+labels[item.task.periodicidade]+' · '+item.overdue.length+' em atraso'));
     list.append(card);
    }
-   prev.disabled=page===0;next.disabled=page>=total-1;count.textContent=(page+1)+' / '+total;pager.hidden=false;
+   pager.hidden=false;
+   if(adaptive){
+    taskPages.bind({key:screen,list,pager,cards:[...list.children],page,afterPage:index=>{page=index;}});
+   }else{
+    prev.disabled=page===0;next.disabled=page>=total-1;count.textContent=(page+1)+' / '+total;
+   }
   }
   async function refresh(){
    const request=++generation, selected=month.value;
+   taskPages?.clear(screen);
    snapshot=null;list.replaceChildren();pager.hidden=true;
    if(!authorized())return;
    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(selected)||selected>month.max){status.textContent='Selecione um mês até o mês atual.';return;}

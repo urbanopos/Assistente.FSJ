@@ -442,3 +442,70 @@ test('botão-dia do executor envia uma conclusão e colore todos os dias retorna
     await browser.close();
   }
 });
+
+test('Celular Proprietário ajusta as Concluídas à altura e mantém toda a sequência', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 393, height: 768 }, isMobile: true, hasTouch: true });
+    await page.route('**/*', route => route.abort());
+    const panel = sourceBetween('<div id="tarefasPorSituacao"', '<div id="tarefasEmExecucao"');
+    const mobileCss = fs.readFileSync(path.join(root, 'mobile-pages.css'), 'utf8');
+    await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<style>${mobileCss}</style></head><body><header style="height:84px"></header><main><div id="gestor">${panel}</div></main></body></html>`);
+    await page.evaluate(() => {
+      Object.assign(window, {
+        FSJ_PLATFORM: { platform: 'celular' },
+        fsjOwnerVerified: true,
+        fsjFonteOperacionalConfirmada: true,
+        fsjFiltroResumoSituacao: 'Concluída',
+        retornosDia: [],
+        fsjDia: () => '2026-11-29',
+        fsjDataHora: () => '29/11/2026, 10:00:00',
+        fsjFrequency: task => task.frequency,
+        fsjCompareTaskPriority: () => 0,
+        fsjOpenTaskDetails: code => { window.consultada = code; },
+        S: {
+          people: [{ id: '1', nick: 'Carlos', name: 'José Carlos' }, { id: '2', name: 'Outra pessoa' }],
+          groups: [],
+          tasks: Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1), code: 'Tar-' + (i + 1),
+            text: 'Descrição da tarefa fictícia para verificar a leitura de duas linhas no celular',
+            status: 'Concluída', frequency: 'pontual', completedBy: i < 11 ? '1' : '2', completedAt: '2026-11-29T10:00:00Z' }))
+        }
+      });
+      document.getElementById('tarefasPorSituacao').classList.remove('hidden');
+    });
+    await page.addScriptTag({ path: path.join(root, 'celular/conclusoes-proprietario.js') });
+    await page.addScriptTag({ path: path.join(root, 'celular/paginas-de-tarefas.js') });
+    await page.addScriptTag({ path: path.join(root, 'mobile-pages.js') });
+    await page.addScriptTag({ content: application.split('\n').find(line => line.startsWith('function fsjTaskClass(')) + '\n' +
+      sourceBetween('function fsjRenderTarefasPorSituacao(){', '/* Consulta celular do Proprietário') });
+    await page.evaluate(() => window.fsjRenderTarefasPorSituacao());
+    await page.locator('#fsjResumoPessoaFiltro').selectOption('1');
+    const cards = page.locator('#fsjResumoSituacaoLista article:visible');
+    const pager = page.locator('#fsjOpenTasksPager');
+    const next = pager.getByRole('button', { name: 'Próxima página' });
+    const previous = pager.getByRole('button', { name: 'Página anterior' });
+    await cards.nth(2).waitFor();
+    const roomy = await cards.count();
+    await cards.first().getByRole('button').click();
+    assert.equal(await page.evaluate(() => window.consultada), 'Tar-1');
+    const seen = [];
+    for (;;) {
+      const bottoms = await cards.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().bottom));
+      assert.ok(Math.max(...bottoms) <= (await pager.boundingBox()).y, 'cartões acima do paginador');
+      seen.push(...await cards.getByRole('button').allTextContents());
+      if (await next.isDisabled()) break;
+      await next.click();
+    }
+    assert.deepEqual(seen.map(text => Number(text.match(/Tar-(\d+)/)[1])), Array.from({ length: 11 }, (_, i) => i + 1));
+    await previous.click();
+    await page.locator('#fsjResumoPessoaFiltro').selectOption('2');
+    assert.equal(await cards.count(), 1);
+    assert.equal(await pager.locator('span').textContent(), '1 / 1');
+    await page.locator('#fsjResumoPessoaFiltro').selectOption('1');
+    await page.setViewportSize({ width: 393, height: 510 });
+    await page.waitForFunction(max => document.querySelectorAll('#fsjResumoSituacaoLista article:not([hidden])').length < max, roomy);
+    assert.ok(await cards.count() > 0);
+  } finally {
+    await browser.close();
+  }
+});

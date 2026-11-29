@@ -1030,3 +1030,9 @@ Commit `e4483311865ff69a52b03469cf750ec234044683`: nos cartões de Demandas e Re
 Publicado no commit 6b2ffd1e75a50379846298b8a7a2e84ec8c8bbc7: botão Sair no canto superior direito do cabeçalho de celular/layouts/gestor/index.html, com destino à tela fsj-encerrado.html sem token e substituição da entrada no histórico. Preserva acesso individual, registros, TV FSJ e demais perfis. Recuperação: reverter exclusivamente o commit indicado. Validação no aparelho pendente; não houve teste de navegador nesta entrega.
 
 **Reversão em 27/11/2026:** a pedido do Proprietário, alteração do botão Sair revertida no commit a119ed5ac99459f1732fba4774aeb2ad75b19603 após relato de apresentação incorreta do perfil. Arquivo original restaurado integralmente; validação no aparelho pendente. A seção anterior é histórica, não vigente.
+
+## 29/11/2026 — Listas de tarefas no celular por altura disponível
+
+Na versão `20261129-paginas-tarefas-celular-01`, use os filtros e as setas existentes nas consultas por situação, demandas registradas, Tarefas Não Cumpridas e Tarefas em Execução do Proprietário, e em Tarefas em Execução do Gestor. A paginação calcula quantos cartões inteiros cabem na área de leitura. No teste de Concluídas, selecione Carlos e Tarefas Individuais e percorra as páginas conferindo a contagem, a ordem e a abertura da ficha. As consultas preservam as permissões vigentes e operam sobre os mesmos registros. No Desktop permanecem as regras de paginação homologadas.
+
+O teste de navegação no navegador usa dados fictícios. O registro de validação pelo Proprietário depende do teste na sessão real. A mudança abrange os arquivos web citados em `docs/celular-operacional.md`. O histórico Git conserva a versão anterior `75631e1` para recuperação. Não é necessário reinstalar o cliente para carregar as telas web atualizadas.
