@@ -64,6 +64,13 @@ function fsjFiltrosMinhasTarefas(target){
  }
  target.append(nav);
 }
+const fsjPeriodCache=new Map();
+function fsjOpenPeriod(taskToken){
+ const now=Date.now(),cached=fsjPeriodCache.get(taskToken);if(cached&&now-cached.time<15000)return cached.promise;
+ const mes=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Recife',year:'numeric',month:'2-digit'}).format(new Date());
+ const promise=fetch('https://awrxnzbfrsaurzpunuko.supabase.co/functions/v1/resposta-tarefa',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action:'calendar',token:taskToken,mes})}).then(async r=>{if(!r.ok)throw Error('Calendário indisponível');return (await r.json()).periodo;});
+ fsjPeriodCache.set(taskToken,{time:now,promise});return promise;
+}
 function fsjRenderOpenTasks(tasks){
  const target=document.getElementById('tasks');target.replaceChildren();if(fsjFiltro==='nao_cumpridas'){const filters=document.createElement('div');filters.style.cssText='display:flex;gap:8px;align-items:center;margin:10px 0';const label=document.createElement('label');label.textContent='Mês/Ano: ';const month=document.createElement('input');month.type='month';month.value=fsjMesFiltro;month.onchange=()=>{fsjMesFiltro=month.value;load()};label.append(month);filters.append(label);target.append(filters)}if(fsjMinhasTarefasCelular())fsjFiltrosMinhasTarefas(target);else if(document.body.classList.contains('fsj-index-execucao')){const heading=document.createElement('h2');heading.textContent='TAREFAS INDIVIDUAIS';heading.style.cssText='font-size:18px;margin:14px 0 10px;font-weight:800';target.append(heading);}
  const visible=(Array.isArray(tasks)?tasks:[]).filter(t=>{
@@ -88,6 +95,10 @@ function fsjRenderOpenTasks(tasks){
    const code=document.createElement('strong');code.textContent=fsjTaskListLabel(t.codigo_tarefa,t.tarefa,t.periodicidade);
    if(t.somente_leitura){a.href='#';a.onclick=event=>{event.preventDefault();const previous=a.nextElementSibling;if(previous?.dataset.fsjCalendar==='1'){previous.remove();return}const calendar=fsjCalendarioConsulta(t);calendar.dataset.fsjCalendar='1';a.after(calendar);};}
    name.append(code);fsjApplyTaskColor(name,t.prioridade,t.situacao,t.execucao?.estado==='em_andamento');
+   if(fsjFiltro==='aberto'&&t.token&&['semanal','quinzenal','mensal','trimestral','semestral','anual'].includes(String(t.periodicidade||'').toLowerCase())){
+    const period=document.createElement('small');period.style.cssText='display:block;font-size:11px;line-height:1.2;text-decoration:none;font-weight:500';name.append(period);
+    fsjOpenPeriod(t.token).then(p=>{if(p&&!p.concluido&&!p.oculto&&p.inicio&&p.fim){const fmt=d=>d.split('-').reverse().join('/');period.textContent=fmt(p.inicio)+' – '+fmt(p.fim);}else period.remove();}).catch(()=>period.remove());
+   }
    a.setAttribute('aria-label',code.textContent+' — abrir detalhes');a.append(name);
    if(t.grupo_id){const participants=document.createElement('small');participants.style.cssText='display:block;font-size:12px;margin-top:5px;line-height:1.4';participants.textContent='Participantes: '+((t.participantes||[]).join(', ')||'Não informados');name.append(participants);}
    if(t.progresso_mensal){const progress=document.createElement('span');progress.className='status';progress.style.whiteSpace='nowrap';progress.textContent=t.progresso_mensal.rotulo;progress.title=FSJDaily.hint(t.progresso_mensal);a.append(progress);}
