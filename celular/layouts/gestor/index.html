@@ -7,7 +7,24 @@
 (async function(){
 'use strict';
 const status=document.getElementById('status'),panel=document.getElementById('panel'),buttons=document.getElementById('buttons');
-const token=new URLSearchParams(location.hash.slice(1)).get('token');
+const token=new URLSearchParams(location.hash.slice(1)).get('token')||new URLSearchParams(location.search).get('token');
+/* Cada abertura individual usa uma página nova, sem reutilizar HTML antigo.
+   Não apaga autenticação do proprietário, registros ou dados de outros sites. */
+const current=new URL(location.href);
+if(token&&!current.searchParams.has('fsj_atualizacao')){
+ current.searchParams.delete('token');
+ current.searchParams.set('fsj_atualizacao',String(Date.now()));
+ current.hash='token='+encodeURIComponent(token);
+ location.replace(current.href);
+ return;
+}
+window.addEventListener('pageshow',event=>{
+ if(event.persisted&&token){
+  const fresh=new URL(location.href);
+  fresh.searchParams.set('fsj_atualizacao',String(Date.now()));
+  location.replace(fresh.href);
+ }
+});
 document.getElementById('fsjGestorInicioLogo').addEventListener('click',event=>{
  event.preventDefault();
  const consulta=document.getElementById('consulta');
