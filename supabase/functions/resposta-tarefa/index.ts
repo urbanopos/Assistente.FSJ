@@ -32,6 +32,71 @@ async function fsjAcessoEmFolga(pessoaId:string,tipo:unknown){
  if(!Array.isArray(dispensas))throw Error('Calendário de folgas indisponível.');
  return dispensas.length>0;
 }
+const fsjTokenEspelho=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function fsjVinculoEspelho(token:string){
+ const filter='token=eq.'+encodeURIComponent(token);
+ const [board]=await db('quadros_do_dia?'+filter+'&select=pessoa_id&limit=1');
+ if(board)return board;
+ const [link]=await db('links_resposta?'+filter+'&select=pessoa_id,tarefa_id&limit=1');
+ return link;
+}
+
+async function fsjConsultarEspelho(token:string,gestorToken:unknown,owner:boolean){
+ let perfil='Proprietário';
+ if(!owner){
+  if(typeof gestorToken!=='string'||gestorToken===token||!fsjTokenEspelho.test(gestorToken))
+   return reply({erro:'Entre como Proprietário ou use seu acesso autorizado de Gestor.'},403);
+  const identificacao=await fsjVinculoEspelho(gestorToken);
+  if(!identificacao)return reply({erro:'Acesso de Gestor indisponível.'},403);
+  const [gestor]=await db('pessoas?id=eq.'+encodeURIComponent(identificacao.pessoa_id)+'&ativo=eq.true&select=tipo,gestor_permissoes');
+  if(String(gestor?.tipo||'').trim().toLowerCase()!=='gestor'||
+     !Array.isArray(gestor.gestor_permissoes?.consulta)||
+     !gestor.gestor_permissoes.consulta.includes('Tarefas em Execução'))
+   return reply({erro:'Seu perfil de Gestor precisa da autorização de consulta Tarefas em Execução.'},403);
+  perfil='Gestor';
+ }
+ const vinculo=await fsjVinculoEspelho(token);
+ if(!vinculo)return reply({erro:'Link do executor não identificado.'},404);
+ const pessoaId=encodeURIComponent(vinculo.pessoa_id);
+ const [pessoa]=await db('pessoas?id=eq.'+pessoaId+'&ativo=eq.true&select=nome,identificacao,tipo');
+ const tipo=String(pessoa?.tipo||'').trim().toLowerCase();
+ const tipoPermitido=owner?/^(funcion[aá]ri[oa]|executor[a]?|participante|supervisor[a]?)$/:/^funcion[aá]ri[oa]$/;
+ if(!pessoa||!tipoPermitido.test(tipo))return reply({erro:'Link fora das consultas autorizadas para este perfil.'},403);
+ const recorte=vinculo.tarefa_id?'&tarefa_id=eq.'+encodeURIComponent(vinculo.tarefa_id):'';
+ const ids:string[]=[];
+ const lote=100;
+ for(let offset=0;;offset+=lote){
+  const pagina=await db('tarefa_responsaveis?pessoa_id=eq.'+pessoaId+recorte+'&select=tarefa_id&order=tarefa_id&limit='+lote+'&offset='+offset);
+  ids.push(...pagina.map((row:any)=>String(row.tarefa_id)));
+  if(pagina.length<lote)break;
+ }
+ if(vinculo.tarefa_id&&!ids.length)return reply({erro:'Tarefa sem vínculo com este executor.'},404);
+
+ const hoje=fsjDiaRecife();
+ const tarefas=[];
+ const escapeFilter=(id:string)=>'"'+id.replaceAll('\\','\\\\').replaceAll('"','\\"')+'"';
+ for(let start=0;start<ids.length;start+=lote){
+  const filtro='in.('+encodeURIComponent(ids.slice(start,start+lote).map(escapeFilter).join(','))+')';
+  const [rows,execucoes]=await Promise.all([
+   db('tarefas?id='+filtro+'&select=id,codigo_tarefa,descricao,situacao,prioridade,periodicidade,grupo_id,diaria,criada_em'),
+   db('execucoes_tarefa?pessoa_id=eq.'+pessoaId+'&dia=eq.'+hoje+'&tarefa_id='+filtro+'&select=tarefa_id,estado')
+  ]);
+  for(const t of rows){
+   const situacao=String(t.situacao||'').toLowerCase();
+   if(situacao.startsWith('arquivad')||situacao.startsWith('cancelad')||(!t.diaria&&/^conclu[ií]d/.test(situacao)))continue;
+   if(Date.parse(t.criada_em)>Date.now())continue;
+   const execucao=execucoes.find((row:any)=>row.tarefa_id===t.id);
+   if(t.diaria&&execucao?.estado==='concluida')continue;
+   tarefas.push({codigo_tarefa:t.codigo_tarefa,descricao:t.descricao,prioridade:t.prioridade,
+    periodicidade:t.periodicidade,grupo:!!t.grupo_id,situacao:execucao?.estado==='em_andamento'?'Em andamento':t.situacao});
+  }
+ }
+ const rank=(t:any)=>({urgente:0,prioritaria:1,'prioritária':1}[String(t.prioridade||'').toLowerCase()]??2);
+ tarefas.sort((a,b)=>rank(a)-rank(b)||String(a.codigo_tarefa||'').localeCompare(String(b.codigo_tarefa||''),'pt-BR',{numeric:true}));
+ return reply({perfil,responsavel:pessoa.identificacao||pessoa.nome,dia:hoje,tarefas});
+}
+
 Deno.serve(async req=>{
  let ownerScheduleAccess=false;
  const respond=(body,status=200)=>reply(body&&typeof body==='object'&&!Array.isArray(body)?{...body,proprietario_horario_livre:ownerScheduleAccess}:body,status);
@@ -56,6 +121,7 @@ Deno.serve(async req=>{
     const ownership=await db('fsj_titularidade?id=eq.true&auth_user_id=eq.'+encodeURIComponent(authUser.id)+'&select=pessoa_id');
     owner=ownership.length>0;ownerPersonId=ownership[0]?.pessoa_id||'';
   }
+  if(data.action==='espelho')return await fsjConsultarEspelho(token,data.gestor_token,owner);
   if(data.action==='diagnostic'){
     if(!owner)return respond({diagnostico:false});
     const boards=await db('quadros_do_dia?token=eq.'+token+'&select=pessoa_id,expira_em');

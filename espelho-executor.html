@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="referrer" content="no-referrer">
+ <meta http-equiv="Cache-Control" content="no-store">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://awrxnzbfrsaurzpunuko.supabase.co; img-src 'self'; form-action 'none'; base-uri 'none'">
+ <title>Espelho do executor | Fazenda São José</title>
+ <style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#edf7f3;color:#173b2a;font:16px system-ui,sans-serif}
+  main{max-width:640px;margin:auto;min-height:100dvh;background:#fff;padding:20px}
+  header{display:flex;align-items:center;gap:12px}
+  h1{font-size:1.3rem}h2{font-size:1.1rem}
+  label,input{display:block}label{margin-top:12px}
+  input{width:100%;margin-top:4px;padding:10px;border:1px solid #8caf9e;border-radius:8px;font:inherit}
+  button{margin-top:12px;padding:11px 16px;background:#195e40;color:#fff;border:0;border-radius:8px;font:inherit;font-weight:700}
+  button:disabled{opacity:.5}
+  li{margin:8px 0}details{border:1px solid #cbded6;border-radius:8px;padding:12px}
+  summary{cursor:pointer;font-weight:700;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+  .meta{font-size:.9rem;color:#466656}
+ </style>
+ <script defer src="./fsj-espelho.js?v=20261129-01"></script>
+ <script defer src="./espelho-executor.js?v=20261129-01"></script>
+</head>
+<body>
+ <main>
+  <header><a href="./index.html" aria-label="Assistente Fazenda São José"><img src="./icon-512.png" alt="" width="44" height="44"></a><h1>Espelho do executor</h1></header>
+  <form id="consulta">
+   <label for="executor">Link do executor</label>
+   <input id="executor" type="password" autocomplete="off" spellcheck="false" required>
+   <p id="sessao" class="meta">Proprietário: entre no Assistente FSJ neste navegador. Gestor: use seu próprio link de acesso.</p>
+   <label for="gestor">Seu link de Gestor (se necessário)</label>
+   <input id="gestor" type="password" autocomplete="off" spellcheck="false">
+   <button id="abrir" type="submit">Consultar tarefas</button>
+  </form>
+  <p id="status" role="status"></p>
+  <section id="resultado" hidden>
+   <h2 id="responsavel"></h2>
+   <p id="perfil" class="meta"></p>
+   <ul id="tarefas"></ul>
+  </section>
+ </main>
+</body>
+</html>

@@ -6,7 +6,7 @@ Data: 30/10/2026. Determinação do Proprietário Urbano. Abrangência: FSJ Web,
 
 1. O link individual identifica seu destinatário por vínculo validado no servidor. O texto da mensagem, nome exibido, número informado pelo navegador ou parâmetro de perfil não constitui autorização.
 2. O usuário comum abre somente a sessão e os recursos autorizados para o destinatário. Alterar URL, token, armazenamento local, interface ou chamada direta à API não pode conceder titularidade nem permissões de Proprietário.
-3. O Proprietário pode abrir o link de um funcionário para conferir erros. Nesse acesso, o perfil e as restrições operacionais são os do funcionário, inclusive o expediente. A sessão administrativa existente no aparelho não substitui automaticamente o destinatário.
+3. O link aberto no fluxo comum mantém o perfil e as restrições do funcionário, inclusive o expediente. Na consulta do espelho, o Proprietário autenticado e o Gestor com autorização de Tarefas em Execução podem ler as tarefas do executor durante folgas e feriados. Essa consulta valida separadamente a credencial de quem acessa e mantém o destinatário do link.
 4. No link do próprio Proprietário, destinatário e perfil da sessão coincidem: Proprietário, com acesso livre de horário, mediante validação de sua identidade e titularidade.
 5. Abrir ou receber um link do Proprietário não deve, por si só, conferir seu perfil a outra pessoa. O servidor deve exigir comprovação da identidade titular antes de liberar qualquer privilégio de Proprietário; na ausência dessa comprovação, negar o acesso privilegiado.
 6. Funcionário, Visitante, Gestor operacional e outros usuários não podem se promover nem assumir o perfil de Proprietário. Delegação operacional não transfere titularidade ou administração técnica.
@@ -15,7 +15,7 @@ Data: 30/10/2026. Determinação do Proprietário Urbano. Abrangência: FSJ Web,
 
 ## Expediente e conferência
 
-Para os demais destinatários, valem 07:00–12:00 e 14:00–16:20, America/Recife. O horário de envio da mensagem é independente. Folga não acrescenta bloqueio de execução: preservar os alertas já determinados. Conferência pelo Proprietário não deve ampliar permissões do destinatário, alterar vínculos ou promover usuários.
+Para os demais destinatários, valem 07:00–12:00 e 14:00–16:20, America/Recife. O horário de envio da mensagem é independente. O executor fica sujeito às dispensas do calendário oficial no dia do acesso. A consulta do espelho autorizada é somente leitura. Ela conserva as permissões do destinatário e seus vínculos.
 
 ## Estado da implementação
 
