@@ -2362,6 +2362,35 @@ function fsjRestaurarFiltroExecucao(contexto){
  }
  fsjRenderTarefasEmExecucao();
 }
+async function fsjMobileOpenPeriods(t, target, personId){
+ const P=window.FSJTaskPeriods,freq=fsjFrequency(t);
+ if(!P?.durations[freq])return;
+ const today=P.date(new Date()),first=P.firstMonday(t.created),stop=P.date(t.interruptedOn||t.archivedAt);
+ const end=stop&&stop<today?stop:today;
+ if(!first||first>end){target.textContent='Períodos em aberto: nenhum';return;}
+ try{
+  const rows=[];let offset=0;
+  const filter='&tarefa_id=eq.'+encodeURIComponent(t.id)+(personId&&!t.groupId?'&pessoa_id=eq.'+encodeURIComponent(personId):'');
+  while(true){
+   const batch=await api('/rest/v1/retornos?select=dia_previsto,criado_em,tipo,cancelado_por_revisao'+filter+'&tipo=in.(sim,sim_devolvido)&order=criado_em.asc&limit=500&offset='+offset);
+   if(!Array.isArray(batch))throw Error('Resposta inválida');
+   rows.push(...batch);if(batch.length<500)break;offset+=batch.length;
+  }
+  if(!target.isConnected)return;
+  const done=new Set(rows.filter(x=>x.tipo==='sim'&&!x.cancelado_por_revisao).map(x=>x.dia_previsto||P.date(x.criado_em)).filter(d=>d>=first&&d<=end).map(d=>P.bounds(freq,t.created,d)?.cycle));
+  const br=d=>d.split('-').reverse().join('/');
+  const title=document.createElement('strong');title.textContent='Períodos em aberto: ';target.replaceChildren(title);
+  let count=0;
+  for(let day=first;day<=end;){
+   const p=P.bounds(freq,t.created,day);if(!p)break;
+   if(!done.has(p.cycle)&&(!stop||p.end<=stop)){
+    const line=document.createElement('div');line.style.color=p.end<today?'#b91c1c':'#111111';line.textContent=br(p.start)+' a '+br(p.end)+(p.end<today?' — Vencido':' — Em aberto');target.append(line);count++;
+   }
+   day=P.offset(p.end,1);
+  }
+  if(!count)target.append(document.createTextNode('nenhum'));
+ }catch(err){if(target.isConnected)target.textContent='Períodos em aberto: consulta indisponível';}
+}
 function fsjRenderTarefasEmExecucao(){
  const box=document.getElementById('fsjExecucaoLista');if(!box)return;
  box.replaceChildren();
@@ -2553,6 +2582,12 @@ function fsjRenderTarefasEmExecucao(){
     if(p&&member)fsjCalendarioExecucaoDesktop(t,undefined,p);
     else if(window.matchMedia('(max-width:700px)').matches)fsjSelecionarExecutorCalendarioCelular(t);
     else fsjCalendarioExecucaoDesktop(t);}else{fsjOpenTaskDetails(t.code,t.text,'Responsáveis: '+names(t),()=>fsjLoadTaskDetails(t.id,{summaryOnly:true}),t.frequency,()=>fsjAcoesPontuaisProprietario(t),archived?'Arquivada':e?'Em andamento':t.status);}});article.append(task);
+   if(!desktopOwner&&!archived&&window.FSJTaskPeriods?.durations[fsjFrequency(t)]){
+    const periods=document.createElement('div');periods.style.cssText='font-size:0.85em;margin:6px 0;line-height:1.35';periods.textContent='Consultando períodos em aberto…';article.append(periods);
+    // Consultar somente quando a tarefa estiver visível na paginação.
+    periods.dataset.fsjOpenPeriods='1';
+    periods.fsjLoad=()=>fsjMobileOpenPeriods(t,periods,psel.value&&!psel.value.startsWith('supervisor:')?psel.value:'');
+   }
    if(archived&&!desktopOwner){const tag=document.createElement('strong');tag.textContent=' ARQUIVADA';tag.style.cssText='color:#b91c1c;margin-left:10px';article.append(tag);}
    const group=(S.groups||[]).find(g=>String(g.id)===String(t.groupId));
    const fields=[['Tipo',t.groupId?'Grupo'+(group?' — '+group.name:''):'Individual'],['Responsável',names(t)],['Registro',t.created?fsjDataHora(t.created):'Data/hora não disponível'],['Periodicidade',t.frequency||'pontual'],['Situação',archived?'Arquivada':(e?'Em execução':t.status||'Em aberto')]];
@@ -2580,7 +2615,7 @@ function fsjRenderTarefasEmExecucao(){
  back.type=forward.type='button';back.textContent='←';forward.textContent='→';
  for(const button of [back,forward])button.style.cssText='min-width:48px;min-height:44px;background:#175b40;color:white;border:0;border-radius:9px;font-size:22px';
  function showPage(){
-  cards.forEach((card,i)=>{card.hidden=i<pageIndex*perPage||i>=(pageIndex+1)*perPage;card.style.display=card.hidden?'none':'';});
+  cards.forEach((card,i)=>{card.hidden=i<pageIndex*perPage||i>=(pageIndex+1)*perPage;card.style.display=card.hidden?'none':'';if(!card.hidden){const p=card.querySelector('[data-fsj-open-periods]');if(p?.fsjLoad){const load=p.fsjLoad;p.fsjLoad=null;load();}}});
   box.querySelectorAll('section').forEach(section=>{section.hidden=![...section.querySelectorAll('article')].some(card=>!card.hidden);section.style.display=section.hidden?'none':'';});
   box.dataset.fsjPageIndex=String(pageIndex);
   counter.textContent=(pageIndex+1)+' / '+pages;
