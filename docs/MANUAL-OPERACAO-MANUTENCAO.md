@@ -1054,3 +1054,9 @@ Durante folgas e feriados do executor, o espelho permite consultar suas tarefas 
 Depois da consulta, o formulário sai da tela e o espelho mostra apenas a identificação do executor e as tarefas. As setas e o número da página permanecem no rodapé. A quantidade de tarefas se ajusta à altura disponível. Toque em uma tarefa para ler o detalhe pelas mesmas setas e use **Voltar à lista** para retomar a página anterior. **Nova consulta** reabre os campos de acesso.
 
 Versão web `20261129-02` do espelho. O teste no navegador percorreu 23 tarefas e uma descrição longa em três tamanhos de tela, com perfis fictícios de Proprietário e Gestor. A edição abrange a página do espelho e seu JavaScript. A referência de recuperação é o commit `6c416dc`.
+
+### Renovação da sessão ao consultar o espelho
+
+Na versão web `20261129-03`, quando o servidor recusa a credencial vencida do Proprietário, a página tenta renovar a sessão salva e repete a consulta uma vez. Se a sessão tiver sido encerrada, o atalho **Reabrir sessão do Proprietário** abre o painel em outra aba, com o link do executor preservado na consulta. O acesso de Gestor segue sua credencial própria. A paginação e a verificação de permissões no servidor continuam em vigor.
+
+Testes de navegador com credenciais fictícias cobriram sessão vencida, somente credencial de renovação, sessão revogada, renovação concorrente em outra aba e consulta de Gestor. A referência de recuperação web é `9873aba`. A validação no aparelho do Proprietário fica pendente.

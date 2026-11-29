@@ -1,9 +1,11 @@
 (() => {
  const root = 'https://awrxnzbfrsaurzpunuko.supabase.co';
+ const chavePublica = 'sb_publishable_IU8K4qN5LLWSmr8Z4vYxMA_NiEY9gu3';
  const form = document.getElementById('consulta');
  const executor = document.getElementById('executor');
  const gestor = document.getElementById('gestor');
  const status = document.getElementById('status');
+ const acessoProprietario = document.getElementById('acesso-proprietario');
  const result = document.getElementById('resultado');
  const button = document.getElementById('abrir');
  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -118,6 +120,54 @@
   executor.select();
  });
 
+ async function renovarSessao(jwtAnterior) {
+  const jwtSalvo = localStorage.getItem('fsj_access_token');
+  if (jwtSalvo && jwtSalvo !== jwtAnterior) return jwtSalvo;
+
+  const refresh = localStorage.getItem('fsj_refresh_token');
+  if (!refresh) return null;
+  const response = await fetch(root + '/auth/v1/token?grant_type=refresh_token', {
+   method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(10000),
+   headers: { apikey: chavePublica, 'Content-Type': 'application/json' },
+   body: JSON.stringify({ refresh_token: refresh })
+  });
+
+  const nova = response.ok ? await response.json() : null;
+  // Se outra aba renovou ou encerrou a sessão, preservar a decisão mais recente.
+  if (jwtSalvo !== localStorage.getItem('fsj_access_token') ||
+      refresh !== localStorage.getItem('fsj_refresh_token')) {
+   return localStorage.getItem('fsj_access_token');
+  }
+  if (response.status === 400 || response.status === 401 || response.status === 403) return null;
+  if (!response.ok) throw Error('Não foi possível renovar a sessão agora. Tente novamente.');
+  if (!nova?.access_token || !nova.refresh_token) return null;
+  localStorage.setItem('fsj_access_token', nova.access_token);
+  localStorage.setItem('fsj_refresh_token', nova.refresh_token);
+  return nova.access_token;
+ }
+
+ function consultarEspelho(token, gestorToken, jwt) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (jwt) headers.Authorization = 'Bearer ' + jwt;
+  return fetch(root + '/functions/v1/resposta-tarefa', {
+   method: 'POST', headers, cache: 'no-store',
+   body: JSON.stringify({ action: 'espelho', token, gestor_token: gestorToken })
+  });
+ }
+
+ async function consultarComoProprietario(token) {
+  const jwtAtual = localStorage.getItem('fsj_access_token');
+  let response = jwtAtual ? await consultarEspelho(token, '', jwtAtual) : null;
+  if (response && response.status !== 401) return response;
+  const jwtNovo = await renovarSessao(jwtAtual);
+  if (jwtNovo) response = await consultarEspelho(token, '', jwtNovo);
+  if (!response || response.status === 401) {
+   acessoProprietario.hidden = false;
+   throw Error('A sessão do Proprietário precisa ser reaberta. Depois, volte a esta aba e toque em Consultar tarefas.');
+  }
+  return response;
+ }
+
  form.addEventListener('submit', async event => {
   event.preventDefault();
   const token = lerToken(executor.value);
@@ -129,15 +179,12 @@
   }
   button.disabled = true;
   result.hidden = true;
+  acessoProprietario.hidden = true;
   status.textContent = 'Consultando tarefas…';
   try {
-   const headers = { 'Content-Type': 'application/json' };
-   const jwt = localStorage.getItem('fsj_access_token');
-   if (jwt && !gestorToken) headers.Authorization = 'Bearer ' + jwt;
-   const response = await fetch(root + '/functions/v1/resposta-tarefa', {
-    method: 'POST', headers, cache: 'no-store',
-    body: JSON.stringify({ action: 'espelho', token, gestor_token: gestorToken })
-   });
+   const response = gestorToken
+    ? await consultarEspelho(token, gestorToken)
+    : await consultarComoProprietario(token);
    const data = await response.json();
    if (!response.ok) throw Error(data.erro || 'Consulta indisponível.');
    if (data.perfil === 'Gestor' && informouGestor) FSJEspelho.guardarGestor(gestorToken);
@@ -154,6 +201,6 @@
  const token = new URLSearchParams(location.hash.slice(1)).get('token') || '';
  if (uuid.test(token)) {
   executor.value = token;
-  if (FSJEspelho.temSessao()) form.requestSubmit();
+  if (FSJEspelho.temSessao() || localStorage.getItem('fsj_refresh_token')) form.requestSubmit();
  }
 })();
