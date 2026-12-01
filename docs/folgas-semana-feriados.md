@@ -1,5 +1,9 @@
 # Folgas semanais e feriados
 
+## Calendário no celular do Proprietário
+
+No build `20261201-folgas-celular-01`, o seletor de pessoa é seguido pelo calendário e pelas setas de mês anterior e próximo. O status do calendário e as informações do cadastro ficam abaixo. Quando o conteúdo ocupa mais de uma página, use as setas verdes do rodapé.
+
 O quadro recebido por WhatsApp contém uma tarefa semanal de escolher um dia da semana de segunda a domingo, no fuso America/Recife. Ela aparece a partir da segunda-feira e permanece disponível nos quadros dos dias seguintes. No dia sem envio por folga ou feriado, não é enviada outra mensagem para solicitar a escolha; o calendário fica disponível no próximo quadro de um dia de trabalho.
 
 O empregado pode mudar uma data restante da semana enquanto o gestor não a tiver definido. Quando Urbano define ou altera a data em **Folgas e feriados**, o banco bloqueia mudanças pelo empregado durante aquela semana. A semana seguinte recebe uma nova escolha, sem herdar esse bloqueio. As alterações são registradas em `folgas_historico`.

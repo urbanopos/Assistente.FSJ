@@ -1,5 +1,11 @@
 # Assistente FSJ — Manual de operação e manutenção
 
+### Folgas e feriados no celular do Proprietário — 01/12/2026
+
+No build `20261201-folgas-celular-01`, abra **Folgas e feriados** e selecione a pessoa. A navegação por mês e a grade de datas ficam logo abaixo do seletor. O aviso de gravação e o perfil cadastrado aparecem depois do calendário, com a paginação da tela quando necessária.
+
+Em Chromium, a conferência com dados fictícios verificou a ordem no celular, as duas setas na virada do ano e a disposição no desktop. A validação na sessão do Proprietário está pendente. A atualização segue a rotina web ao abrir ou retomar o aplicativo. O histórico Git preserva a revisão anterior para recuperação.
+
 ### Folgas e feriados nos calendários de tarefas — 17/11/2026
 
 Build `20261117-calendarios-folgas-oficiais-01`. Os calendários de consulta e de registro de tarefas usam as dispensas do calendário individual oficial antes de classificar atrasos. O botão-dia da tarefa em **Tarefas em Execução** leva a pessoa selecionada ao calendário. Folgas, férias e feriados gozados têm marcação própria e bloqueiam a conclusão naquele dia. O feriado trabalhado por autorização ou compensação é elegível, e a data da folga compensatória fica dispensada. Em consulta consolidada, o dia só é dispensado quando todos os responsáveis estão dispensados.
