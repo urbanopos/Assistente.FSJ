@@ -17,7 +17,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FSJ</title>
-<meta name="fsj-build" content="20261201-folgas-celular-01">
+<meta name="fsj-build" content="20261201-folgas-celular-02">
 <meta name="theme-color" content="#e2f6fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FSJ">
@@ -813,7 +813,7 @@ async function copiarLinkReserva(){
  try{if(!navigator.clipboard?.writeText)throw Error('Clipboard indisponivel');await navigator.clipboard.writeText(link);status.textContent='Link copiado. Cole na mensagem que desejar enviar.';}
  catch{status.replaceChildren(document.createTextNode('Copie este link: '));const input=document.createElement('input');input.value=link;input.readOnly=true;input.setAttribute('aria-label','Link do Assistente FSJ.VM');status.append(input);input.focus();input.select();}
 }
-const FSJ_BUILD='20261201-folgas-celular-01';
+const FSJ_BUILD='20261201-folgas-celular-02';
 const fsjDataHora=x=>new Date(x).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const fsjAbertoEm=new Date();
 ultimaAtualizacao.textContent='Verificando atualização…';
@@ -4258,9 +4258,6 @@ function fsjCompactOwnerPersonSelector(sel){
  #folgasGestor #fsjFolgasPainelEsquerdo>div:has(#folgasPessoaSelect){order:2!important;margin:0!important}
  #folgasGestor #fsjFolgasPerfilPessoa{order:3!important}
  #folgasGestor #fsjFolgasCalendarioLateral{order:4!important;width:100%!important;padding:7px!important;box-sizing:border-box!important;margin:0!important}
- html[data-fsj-platform="celular"] #folgasGestor #fsjFolgasCalendarioLateral:not([hidden]){display:flex;flex-direction:column;order:3!important}
- html[data-fsj-platform="celular"] #folgasGestor #fsjFolgasPerfilPessoa{order:4!important}
- html[data-fsj-platform="celular"] #folgasGestor #fsjCalendarControls{order:1}
  #folgasGestor #fsjFolgasCalendarioLateral>h3{font-size:15px!important;margin:0 0 5px!important}
  #folgasGestor .fsj-folgas-footer-mobile{order:5!important;display:grid!important;grid-template-columns:1fr 1fr!important;gap:5px!important;width:100%!important;margin:2px 0 0!important}
  #folgasGestor .fsj-folgas-footer-mobile>button{font-size:12px!important;line-height:1.15!important;padding:6px 3px!important;min-height:38px!important;white-space:normal!important;width:100%!important;min-width:0!important}
@@ -4307,6 +4304,18 @@ function fsjCompactOwnerPersonSelector(sel){
  #folgasGestor #fsjFolgasBotoesNaLegenda{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;margin:6px 0 0!important;padding:5px 0 0!important;border-top:1px solid #ddd!important;break-inside:avoid!important}
  #folgasGestor #fsjFolgasBotoesNaLegenda button{min-height:36px!important;padding:3px 2px!important;font-size:11px!important}
  #folgasGestor #fsjFolgasCalendarioLateral{padding:6px!important}
+ /* Page the calendar and its notices separately so the notices cannot push the dates to the next page. */
+ html[data-fsj-platform="celular"] #folgasGestor #fsjFolgasCalendarioLateral:not([hidden]){display:contents!important}
+ html[data-fsj-platform="celular"] #folgasGestor #fsjFolgasCalendarioLateral>*{order:4;width:100%}
+ html[data-fsj-platform="celular"] #folgasGestor #fsjFolgasCalendarioLateral>:is(h3,.row:has(#fsjMesFolgasTitulo),#fsjCalendarioFolgas){order:3}
+ html[data-fsj-platform="celular"] #folgasGestor #fsjFolgasPerfilPessoa{order:5!important}
+ html[data-fsj-platform="celular"] #folgasGestor #fsjCalendarioFolgas{
+  --fsj-folga-day-height:clamp(32px,calc((var(--fsj-page-height, 520px) - 246px) / 6),58px);
+  grid-template-rows:22px;
+  grid-auto-rows:var(--fsj-folga-day-height)!important;
+  break-inside:avoid;
+ }
+ html[data-fsj-platform="celular"] #folgasGestor #fsjCalendarioFolgas .fsj-dia-folga{height:var(--fsj-folga-day-height)!important;max-height:var(--fsj-folga-day-height)!important}
 }
 </style><style id="fsjDemandasProprietarioCelularV34">
 @media(max-width:1000px) and (pointer:coarse){

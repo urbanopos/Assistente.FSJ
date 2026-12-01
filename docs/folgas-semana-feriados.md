@@ -2,7 +2,7 @@
 
 ## Calendário no celular do Proprietário
 
-No build `20261201-folgas-celular-01`, o seletor de pessoa é seguido pelo calendário e pelas setas de mês anterior e próximo. O status do calendário e as informações do cadastro ficam abaixo. Quando o conteúdo ocupa mais de uma página, use as setas verdes do rodapé.
+No build `20261201-folgas-celular-02`, a primeira página reúne o seletor de pessoa, as setas de mês anterior e próximo e a grade do mês. A altura das linhas se adapta ao espaço disponível para acomodar meses com seis semanas. O status do calendário e as informações do cadastro vêm depois da grade. Use as setas verdes do rodapé para acessar o conteúdo que continuar nas páginas seguintes.
 
 O quadro recebido por WhatsApp contém uma tarefa semanal de escolher um dia da semana de segunda a domingo, no fuso America/Recife. Ela aparece a partir da segunda-feira e permanece disponível nos quadros dos dias seguintes. No dia sem envio por folga ou feriado, não é enviada outra mensagem para solicitar a escolha; o calendário fica disponível no próximo quadro de um dia de trabalho.
 

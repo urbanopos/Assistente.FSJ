@@ -2,9 +2,9 @@
 
 ### Folgas e feriados no celular do Proprietário — 01/12/2026
 
-No build `20261201-folgas-celular-01`, abra **Folgas e feriados** e selecione a pessoa. A navegação por mês e a grade de datas ficam logo abaixo do seletor. O aviso de gravação e o perfil cadastrado aparecem depois do calendário, com a paginação da tela quando necessária.
+No build `20261201-folgas-celular-02`, abra **Folgas e feriados** e selecione a pessoa. A navegação por mês e a grade completa de datas ficam logo abaixo do seletor, na primeira página. O aviso de gravação e o perfil cadastrado ficam depois da grade e continuam nas páginas seguintes quando necessário.
 
-Em Chromium, a conferência com dados fictícios verificou a ordem no celular, as duas setas na virada do ano e a disposição no desktop. A validação na sessão do Proprietário está pendente. A atualização segue a rotina web ao abrir ou retomar o aplicativo. O histórico Git preserva a revisão anterior para recuperação.
+O Proprietário observou que o build `20261201-folgas-celular-01` podia deslocar o calendário inteiro para a segunda página. A correção pagina os avisos separadamente e ajusta a altura das linhas conforme o espaço da página. O teste em Chromium com dados fictícios verificou a primeira página em duas alturas de tela, a navegação para um mês com seis semanas, a abertura do editor de data e a disposição no desktop. A validação da correção na sessão do Proprietário está pendente. A atualização segue a rotina web ao abrir ou retomar o aplicativo. O histórico Git preserva as revisões anteriores para recuperação.
 
 ### Folgas e feriados nos calendários de tarefas — 17/11/2026
 
