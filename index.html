@@ -2548,6 +2548,7 @@ function fsjRenderTarefasEmExecucao(){
 
  const active=(Array.isArray(fsjTemposExecucoes)?fsjTemposExecucoes:[]).filter(e=>e.estado==='em_andamento'&&e.iniciado_em&&!e.concluido_em);
  const activeMap=new Map(active.map(e=>[String(e.tarefa_id),e]));
+ const executionRank=t=>{const archived=['Arquivado','Arquivada'].includes(t.centralStatus)||['Arquivado','Arquivada'].includes(t.status);const cls=fsjTaskClass(t.priority||t.prioridade,archived?'Arquivado':t.status,activeMap.has(String(t.id)));return cls.includes('fsj-urgent')?0:cls.includes('fsj-priority')?1:cls==='fsj-task-running'?2:cls==='fsj-task-open'?3:cls==='fsj-task-pending'?4:5;};
  const tasks=(S.tasks||[]).filter(t=>{
   if(busca)return Boolean(numeroProcurado)&&normalizarNumero(t.code)===numeroProcurado&&(document.getElementById('fsjExecucaoStatus')?.value==='Interrompida'||!t.interruptedOn);
   const archived=['Arquivado','Arquivada'].includes(t.centralStatus)||['Arquivado','Arquivada'].includes(t.status);
@@ -2581,7 +2582,7 @@ function fsjRenderTarefasEmExecucao(){
   }
   if(gsel?.value&&groupId!==gsel.value)return false;
   return true;
- }).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),'pt-BR',{numeric:true}));
+ }).sort((a,b)=>desktopOwner?(executionRank(a)-executionRank(b)||String(b.code||'').localeCompare(String(a.code||''),'pt-BR',{numeric:true})):String(a.code||'').localeCompare(String(b.code||''),'pt-BR',{numeric:true}));
  if(!tasks.length){box.dataset.fsjPageIndex='0';box.textContent=busca?'Nenhuma tarefa encontrada para esse número.':'Nenhuma tarefa encontrada para os filtros selecionados.';const pager=document.getElementById('fsjExecucaoPaginador');if(pager){pager.replaceChildren();pager.hidden=true;}return;}
  const sections=category
   ? [[categories.find(([value])=>value===category)[1],tasks]]
