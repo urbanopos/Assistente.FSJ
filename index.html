@@ -2050,6 +2050,23 @@ function fsjTempoCelulas(t,pessoaId){const tempo=fsjTempoTarefa(t,pessoaId);retu
 async function fsjLerExecucoesTempos(){const rows=[];for(let offset=0;;offset+=1000){const page=await api('/rest/v1/execucoes_tarefa?select=tarefa_id,pessoa_id,dia,estado,iniciado_em,retomado_em,suspenso_em,concluido_em&order=iniciado_em.desc,tarefa_id.asc,pessoa_id.asc,dia.desc&limit=1000&offset='+offset);rows.push(...page);if(page.length<1000)return rows;}}
 
 
+function fsjTarefaElegivelConsulta(t,status,eligible,groups,activeMap){
+ const archived=['Arquivado','Arquivada'].includes(t.centralStatus)||['Arquivado','Arquivada'].includes(t.status);
+ const stored=String(t.centralStatus||t.status||'Em aberto').trim().toLocaleLowerCase('pt-BR');
+ const members=t.groupId?(groups.get(String(t.groupId))?.members||[]):[];
+ if(![...ids(t),...members].some(id=>eligible.has(String(id))))return false;
+ if(status==='Interrompida')return !!t.interruptedOn;
+ if(t.interruptedOn)return false;
+ if(status==='Em aberto')return !archived&&!['concluída','concluida','concluídas','concluidas','arquivado','arquivada','arquivadas'].includes(stored);
+ const actual=archived?'Arquivado':activeMap.has(String(t.id))?'Em andamento':String(t.status||'Em aberto');
+ return !status||actual===status;
+}
+function fsjContextoConsultaTarefas(){
+ return {eligible:new Set((S.people||[]).filter(fsjPessoaAptaExecucao).map(p=>String(p.id))),groups:new Map((S.groups||[]).map(g=>[String(g.id),g])),activeMap:new Map((typeof fsjTemposExecucoes!=='undefined'&&Array.isArray(fsjTemposExecucoes)?fsjTemposExecucoes:[]).filter(e=>e.estado==='em_andamento'&&e.iniciado_em&&!e.concluido_em).map(e=>[String(e.tarefa_id),e]))};
+}
+function fsjTarefasConsultaSituacao(status){
+ const c=fsjContextoConsultaTarefas();return (S.tasks||[]).filter(t=>fsjTarefaElegivelConsulta(t,status,c.eligible,c.groups,c.activeMap));
+}
 function fsjRenderTarefasPorSituacao(){
  const box=document.getElementById('fsjResumoSituacaoLista'),title=document.getElementById('fsjResumoSituacaoTitulo');
  const filter=document.getElementById('fsjResumoPessoaFiltro'),count=document.getElementById('fsjResumoSituacaoContagem');
@@ -2099,10 +2116,10 @@ function fsjRenderTarefasPorSituacao(){
  }
  // Filtro opcional: por padrão TODAS as tarefas do estado, inclusive coletivas.
  const oldPerson=filter.value;
- const allTasks=(S.tasks||[]).filter(t=>status==='Interrompida'?!!t.interruptedOn:!t.interruptedOn&&t.status===status);
+ const allTasks=fsjTarefasConsultaSituacao(status);
  const entries=completed?window.FSJOwnerCompleted.executors(allTasks,retornosDia||[],S.people||[],fsjDia(new Date()),fsjDia):[];
  const byTask=new Map(entries.map(entry=>[entry.task.id,entry]));
- const people=[...(S.people||[])].sort((a,b)=>(a.nick||a.name||'').localeCompare(b.nick||b.name||'','pt-BR'));
+ const people=(S.people||[]).filter(fsjPessoaAptaExecucao).sort((a,b)=>(a.nick||a.name||'').localeCompare(b.nick||b.name||'','pt-BR'));
  const filterLabel=screen.querySelector('label[for="fsjResumoPessoaFiltro"]');
  if(filterLabel)filterLabel.textContent=completed?'Filtrar por executor':'Filtrar por pessoa responsável';
  filter.replaceChildren();
@@ -2549,23 +2566,11 @@ function fsjRenderTarefasEmExecucao(){
  const active=(Array.isArray(fsjTemposExecucoes)?fsjTemposExecucoes:[]).filter(e=>e.estado==='em_andamento'&&e.iniciado_em&&!e.concluido_em);
  const activeMap=new Map(active.map(e=>[String(e.tarefa_id),e]));
  const executionRank=t=>{const archived=['Arquivado','Arquivada'].includes(t.centralStatus)||['Arquivado','Arquivada'].includes(t.status);const cls=fsjTaskClass(t.priority||t.prioridade,archived?'Arquivado':t.status,activeMap.has(String(t.id)));return cls.includes('fsj-urgent')?0:cls.includes('fsj-priority')?1:cls==='fsj-task-running'?2:cls==='fsj-task-open'?3:cls==='fsj-task-pending'?4:5;};
+ const eligibleExecution=new Set(people.filter(fsjPessoaAptaExecucao).map(p=>String(p.id)));
  const tasks=(S.tasks||[]).filter(t=>{
   if(busca)return Boolean(numeroProcurado)&&normalizarNumero(t.code)===numeroProcurado&&(document.getElementById('fsjExecucaoStatus')?.value==='Interrompida'||!t.interruptedOn);
-  const archived=['Arquivado','Arquivada'].includes(t.centralStatus)||['Arquivado','Arquivada'].includes(t.status);
-  const statusFiltro=desktop?document.getElementById('fsjExecucaoStatus')?.value??'Em aberto':'';
-  const situacao=archived?'Arquivado':(activeMap.has(String(t.id))?'Em andamento':String(t.status||'Em aberto'));
-  // Regra única para Desktop e Celular: tarefa concluída/arquivada não é Em Aberto.
-  // Verificar o status gravado antes do indicador transitório de execução.
-  const statusGravado=String(t.centralStatus||t.status||'Em aberto').trim().toLocaleLowerCase('pt-BR');
-  const concluidaOuArquivada=!!t.interruptedOn||archived||['concluída','concluida','concluídas','concluidas','arquivado','arquivada','arquivadas'].includes(statusGravado);
-  if(desktop&&statusFiltro){
-   if(statusFiltro==='Em aberto'){
-    // Padrão: todas as tarefas ainda não concluídas, inclusive iniciadas,
-    // em andamento, pendentes e entregues. Exclui concluídas e arquivadas.
-    if(concluidaOuArquivada)return false;
-   }else if(statusFiltro==='Interrompida'){if(!t.interruptedOn)return false;}else if(situacao!==statusFiltro)return false;
-  }
-  if(!desktop&&concluidaOuArquivada)return false;
+  const statusFiltro=document.getElementById('fsjExecucaoStatus')?.value??'Em aberto';
+  if(!fsjTarefaElegivelConsulta(t,statusFiltro,eligibleExecution,groupsById,activeMap))return false;
   if(category&&taskCategory(t)!==category)return false;
   const groupId=String(t.groupId||'');
   const groupMembers=groupsById.get(groupId)?.members||[];
@@ -2817,7 +2822,7 @@ function fsjSupervisoresDaTarefa(t){
 }
 function renderListaSupervisao(){if(currentPage==='tarefasEmExecucao'&&window.FSJ_PLATFORM?.platform==='desktop')fsjRenderTarefasEmExecucao();const box=document.getElementById('listaSupervisaoConteudo');if(!box)return;const tarefas=S.tasks.filter(t=>t.supervision&&t.status!=='Arquivado').sort(fsjCompareTaskPriority);if(!tarefas.length){box.textContent='Nenhuma tarefa aguardando supervisão.';return;}box.innerHTML='<div class="table"><table><thead><tr><th>Tarefa</th><th>Responsáveis</th><th>Supervisor</th><th>Fase atual</th><th>Providência</th></tr></thead><tbody>'+tarefas.map(t=>'<tr><td>'+fsjTaskName(t)+'</td><td>'+esc(names(t))+'</td><td>'+esc(fsjSupervisoresDaTarefa(t))+'</td><td>'+esc(t.status||'Em aberto')+'</td><td>'+esc(t.status==='Concluída'?'Aguardando arquivamento':t.status==='Entregue'?'Fiscalizar e registrar retorno':t.status==='Em aberto'?'Acompanhar início':'Acompanhar execução')+'</td></tr>').join('')+'</tbody></table></div>';fsjLimparRelatoriosDuplicadosGrupo();}
 
-function render(){renderPersonSelect();if(typeof fsjRenderFolgas==='function')fsjRenderFolgas();rollover();renderPersonRecord();groupChecks.innerHTML=S.people.filter(fsjPessoaAptaExecucao).map(p=>'<label><input class="gm" type="checkbox" value="'+p.id+'"> '+esc(p.nick||p.name)+'</label>').join('');groups.innerHTML=S.groups.filter(g=>g.ativo!==false).map(g=>'<div style="padding:6px"><b>'+esc(g.name)+'</b>: '+esc(g.members.map(i=>person(i).nick||person(i).name).join(', '))+' <button onclick="editGroup(\''+g.id+'\')">Editar</button> <button onclick="delGroup(\''+g.id+'\')">Excluir</button></div>').join('');fsjRenderWhatsAppSelect();atualizarFiltroDemandas();renderDemandas();atualizarFiltroDemandasGrupos();renderDemandasGrupos();renderListaSupervisao();ko.textContent=S.tasks.filter(t=>t.status==='Em aberto').length;kc.textContent=S.tasks.filter(t=>t.status==='Concluída').length;kp.textContent=S.tasks.filter(t=>t.status==='Pendente').length;kq.textContent=S.tasks.filter(t=>t.status==='Aguardando gestão').length;renderTargets();dailyMessage();save();fsjRenderIndividualList();fsjRenderEnviosFuncionario();fsjAttachPersonSendButtons();if(typeof fsjSupervisorBadges==='function')fsjSupervisorBadges();if(typeof fsjOwnerBadges==='function')fsjOwnerBadges()}
+function render(){renderPersonSelect();if(typeof fsjRenderFolgas==='function')fsjRenderFolgas();rollover();renderPersonRecord();groupChecks.innerHTML=S.people.filter(fsjPessoaAptaExecucao).map(p=>'<label><input class="gm" type="checkbox" value="'+p.id+'"> '+esc(p.nick||p.name)+'</label>').join('');groups.innerHTML=S.groups.filter(g=>g.ativo!==false).map(g=>'<div style="padding:6px"><b>'+esc(g.name)+'</b>: '+esc(g.members.map(i=>person(i).nick||person(i).name).join(', '))+' <button onclick="editGroup(\''+g.id+'\')">Editar</button> <button onclick="delGroup(\''+g.id+'\')">Excluir</button></div>').join('');fsjRenderWhatsAppSelect();atualizarFiltroDemandas();renderDemandas();atualizarFiltroDemandasGrupos();renderDemandasGrupos();renderListaSupervisao();ko.textContent=fsjTarefasConsultaSituacao('Em aberto').length;kc.textContent=fsjTarefasConsultaSituacao('Concluída').length;kp.textContent=fsjTarefasConsultaSituacao('Pendente').length;kq.textContent=fsjTarefasConsultaSituacao('Aguardando gestão').length;renderTargets();dailyMessage();save();fsjRenderIndividualList();fsjRenderEnviosFuncionario();fsjAttachPersonSendButtons();if(typeof fsjSupervisorBadges==='function')fsjSupervisorBadges();if(typeof fsjOwnerBadges==='function')fsjOwnerBadges()}
 async function transferirArmazenagem(){try{syncStatus.textContent='Transferindo...';let payload=JSON.parse(localStorage.getItem(K)||'null');if(!validState(payload))throw new Error('Base local inválida');let res=await fetch(ARMAZ_URL+'/rest/v1/importacoes_localstorage',{method:'POST',headers:{'apikey':ARMAZ_KEY,'Authorization':'Bearer '+ARMAZ_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({dispositivo:navigator.userAgent.slice(0,180),payload})});if(!res.ok)throw new Error(await res.text());localStorage.setItem('fsj_armazenagem_transferida_em',new Date().toISOString());syncStatus.textContent='Cópia transferida para Armazenagem em '+new Date().toLocaleString('pt-BR')+'. Dados locais preservados.';alert('Transferência concluída. A cópia local foi preservada.')}catch(e){syncStatus.textContent='Transferência não concluída. Os dados locais permanecem intactos.';alert('Não foi possível transferir: '+e.message)}}
 function syncInfo(){let x=localStorage.getItem('fsj_armazenagem_transferida_em');if(window.syncStatus)syncStatus.textContent=x?'Última transferência deste navegador: '+new Date(x).toLocaleString('pt-BR')+'.':'Este navegador ainda não enviou sua base local para Armazenagem.'}
 function exportData(){const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='FSJ_backup_'+dateKey()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -2917,10 +2922,10 @@ async function fsjAtualizarRetornos(updateView=true){
     await FSJDaily.load(null,document.getElementById('demandaFuncionario').value||'',true);
     if(currentPage==='relatorios')await FSJDaily.load(month.value||FSJDaily.month(),'',true);
     if(updateView){
-      ko.textContent=S.tasks.filter(t=>t.status==='Em aberto').length;
-      kc.textContent=S.tasks.filter(t=>t.status==='Concluída').length;
-      kp.textContent=S.tasks.filter(t=>t.status==='Pendente').length;
-      kq.textContent=S.tasks.filter(t=>t.status==='Aguardando gestão').length;
+      ko.textContent=fsjTarefasConsultaSituacao('Em aberto').length;
+      kc.textContent=fsjTarefasConsultaSituacao('Concluída').length;
+      kp.textContent=fsjTarefasConsultaSituacao('Pendente').length;
+      kq.textContent=fsjTarefasConsultaSituacao('Aguardando gestão').length;
       renderDemandas();renderListaSupervisao();renderDemandasGrupos();if(currentPage==='tarefasEmExecucao')fsjRenderTarefasEmExecucao();if(currentPage==='tarefasPorSituacao')fsjRenderTarefasPorSituacao();if(currentPage==='perguntasGestor')fsjRenderPerguntas();if(currentPage==='relatorios')monthly();
     }
     fsjMarcarFonteOperacional(true);document.getElementById('retornosSyncStatus').textContent='Tarefas e respostas consultadas no Supabase em '+fsjDataHora(new Date())+'.';
