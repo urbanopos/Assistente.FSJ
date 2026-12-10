@@ -2269,7 +2269,9 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
   month.style.cssText='text-align:center;flex:1';
   panel.append(nav);
   status.style.cssText='font-size:0.85em;line-height:1.35;margin:6px 0 0';
-  panel.append(status);
+  const legendButton=document.createElement('button');legendButton.type='button';legendButton.textContent='LEGENDA';legendButton.style.cssText='display:block;margin:8px auto 0';legendButton.setAttribute('aria-expanded','false');status.hidden=true;
+  legendButton.onclick=()=>{status.hidden=!status.hidden;legendButton.setAttribute('aria-expanded',String(!status.hidden));};
+  panel.append(legendButton,status);
  }else{
   nav.append(prev,month,next);panel.append(nav);panel.append(periodLabel);panel.append(grid);panel.append(status);
  }
@@ -2279,7 +2281,7 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
  const periodicNonDaily=!!FSJTaskPeriods.durations[freq];
  const periodForMonth=()=>periodicNonDaily?FSJTaskPeriods.bounds(freq,t.created,cursor.getFullYear()+'-'+String(cursor.getMonth()+1).padStart(2,'0')+'-15'):null;
  const period=periodForMonth();
- const firstMandatory=periodicNonDaily?FSJTaskPeriods.firstMonday(t.created):'';
+ const firstMandatory=periodicNonDaily?FSJTaskPeriods.firstForFrequency(freq,t.created):'';
  const boundsForDay=day=>periodicNonDaily&&day>=firstMandatory?FSJTaskPeriods.bounds(freq,t.created,day):null;
  const archived=['Arquivado','Arquivada'].includes(t.centralStatus)||['Arquivado','Arquivada'].includes(t.status);
  let archivedOn=FSJTaskPeriods.date(t.archivedAt);
@@ -3054,7 +3056,7 @@ document.addEventListener('focusout',()=>setTimeout(fsjApplyUpdate,0));
 setInterval(()=>{fsjApplyUpdate();fsjCheckUpdate()},60000);
 
 </script><script src="./calendar-records.js?v=20261105-relatorio-mensal-11"></script><script src="./weekly-off-manager.js?v=20261108-perfil-central-04"></script><script src="./supervisor-manager.js?v=20261026-supervisor-coluna-06"></script><script src="./proprietario.js?v=20261029-titular-15"></script>
-<script src="./task-periods.js?v=20261117-conclusao-por-periodo-02"></script>
+<script src="./task-periods.js?v=20261210-semana-domingo"></script>
 <script src="./celular/paginas-de-tarefas.js?v=20261129-01"></script>
 <script src="./celular/ocorrencias-proprietario.js?v=20261129-paginas-01"></script>
 <script src="./celular/conclusoes-proprietario.js?v=20261113-concluidas-proprietario-01"></script>
