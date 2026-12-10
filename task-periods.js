@@ -14,9 +14,10 @@
   const weekday=new Date(start+'T00:00:00Z').getUTCDay();
   return offset(start,(8-weekday)%7||7);
  };
+ const firstForFrequency=(frequency,created)=>{if(String(frequency||'').toLowerCase()!=='semanal')return firstMonday(created);const start=date(created);if(!start)return '';const weekday=new Date(start+'T00:00:00Z').getUTCDay();return offset(start,7-weekday);};
  function bounds(frequency,created,reference){
   const length=durations[String(frequency||'').toLowerCase()];
-  const first=firstMonday(created);
+  const first=firstForFrequency(frequency,created);
   if(!length||!first)return null;
   const day=date(reference)||date(new Date());
   const cycle=day>=first?Math.floor((Date.parse(day)-Date.parse(first))/(length*86400000)):0;
@@ -29,5 +30,5 @@
   if(archived&&(!archivedOn||archivedOn<period.end))return '';
   return today>period.end?'late':'active';
  }
- window.FSJTaskPeriods=Object.freeze({bounds,date,offset,firstMonday,state,durations});
+ window.FSJTaskPeriods=Object.freeze({bounds,date,offset,firstMonday,firstForFrequency,state,durations});
 })();
