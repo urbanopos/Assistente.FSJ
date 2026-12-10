@@ -2274,19 +2274,20 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
   status.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(340px,calc(100vw - 48px));box-sizing:border-box;background:#fff;color:#17382c;border:1px solid #ccd5cf;border-radius:12px;padding:16px;margin:0;font-size:14px;line-height:1.5;box-shadow:0 8px 32px #0005;z-index:100000;pointer-events:none';
   const showLegend=()=>{status.hidden=false;status.style.setProperty('display','block','important');legendButton.setAttribute('aria-expanded','true');};
   const hideLegend=()=>{status.hidden=true;status.style.setProperty('display','none','important');legendButton.setAttribute('aria-expanded','false');};
-  if('PointerEvent' in window){
-   legendButton.onpointerdown=e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();e.stopPropagation();showLegend();try{legendButton.setPointerCapture(e.pointerId);}catch{}};
-   legendButton.onpointerup=hideLegend;legendButton.onpointercancel=hideLegend;legendButton.onlostpointercapture=hideLegend;
-  }else{
-   legendButton.addEventListener('touchstart',e=>{e.preventDefault();showLegend();},{passive:false});
-   for(const event of ['touchend','touchcancel'])legendButton.addEventListener(event,hideLegend);
-   legendButton.onmousedown=showLegend;legendButton.onmouseup=hideLegend;legendButton.onmouseleave=hideLegend;
-  }
+  // Android: a sequência de toque é independente de cancelamentos de ponteiro.
+  let heldTouch=null;
+  legendButton.addEventListener('touchstart',e=>{if(heldTouch!==null)return;heldTouch=e.changedTouches[0].identifier;e.preventDefault();e.stopPropagation();showLegend();},{capture:true,passive:false});
+  const releaseTouch=e=>{if(heldTouch===null)return;if(Array.from(e.changedTouches).some(t=>t.identifier===heldTouch)){heldTouch=null;hideLegend();}};
+  overlay.addEventListener('touchend',releaseTouch,true);
+  overlay.addEventListener('touchcancel',releaseTouch,true);
+  legendButton.onpointerdown=e=>{if(e.pointerType==='touch'||heldTouch!==null||e.button!==0)return;showLegend();try{legendButton.setPointerCapture(e.pointerId);}catch{}};
+  const releasePointer=e=>{if(e.pointerType!=='touch'&&heldTouch===null)hideLegend();};
+  legendButton.onpointerup=releasePointer;legendButton.onpointercancel=releasePointer;legendButton.onlostpointercapture=releasePointer;
   legendButton.style.webkitTouchCallout='none';
   legendButton.oncontextmenu=e=>e.preventDefault();
   legendButton.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();showLegend();}};
   legendButton.onkeyup=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();hideLegend();}};
-  panel.append(legendButton,status);
+  panel.append(legendButton);overlay.append(status);hideLegend();
  }else{
   nav.append(prev,month,next);panel.append(nav);panel.append(periodLabel);panel.append(grid);panel.append(status);
  }
