@@ -2333,8 +2333,9 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
     return {tipo:kinds.size===1?marks[0].tipo:'leave',motivo:[...new Set(marks.map(mark=>mark.motivo))].join(' · ')};
    };
    if(!overlay.isConnected||request!==drawSequence)return;
-   const done=new Set(validReturns.map(x=>x.dia_previsto||FSJTaskPeriods.date(x.criado_em)).filter(Boolean));
-   const cycleDone=new Set([...done].filter(d=>d>=firstMandatory).map(d=>boundsForDay(d)?.cycle).filter(v=>v!==undefined));
+   const competenceDays=validReturns.map(x=>FSJTaskPeriods.date(x.dia_previsto)||FSJTaskPeriods.date(x.criado_em)).filter(Boolean);
+   const done=new Set(validReturns.map(x=>periodicNonDaily?FSJTaskPeriods.date(x.criado_em):FSJTaskPeriods.date(x.dia_previsto)||FSJTaskPeriods.date(x.criado_em)).filter(Boolean));
+   const cycleDone=new Set(competenceDays.filter(d=>d>=firstMandatory).map(d=>boundsForDay(d)?.cycle).filter(v=>v!==undefined));
    status.textContent=(periodicNonDaily?'Preto: cadastro ou interrupção da tarefa • Verde-escuro: dia da execução • Azul: demais dias do período cumprido • Vermelho: período vencido sem execução • Verde-claro: período em andamento • Cinza: antes do início ou fora do período • Amarelo: feriado • Verde-claro com identificação: folga • Azul-claro: férias':
     'Verde: CONCLUÍDA • Vermelho: NÃO CONCLUÍDA (prazo vencido) • Verde claro: folga • Amarelo: feriado • Azul claro: férias • Cinza: sem vencimento ou futuro')
     +(pessoaId&&!somenteConsulta&&!archived?' • Toque em um dia habilitado para registrar a conclusão como Proprietário.':'');
@@ -2397,7 +2398,7 @@ function fsjRestaurarFiltroExecucao(contexto){
 async function fsjMobileOpenPeriods(t, target, personId){
  const P=window.FSJTaskPeriods,freq=fsjFrequency(t);
  if(!P?.durations[freq])return;
- const today=P.date(new Date()),first=P.firstMonday(t.created),stop=P.date(t.interruptedOn||t.archivedAt);
+ const today=P.date(new Date()),first=P.firstForFrequency(freq,t.created),stop=P.date(t.interruptedOn||t.archivedAt);
  const end=stop&&stop<today?stop:today;
  if(!first||first>end){target.textContent='Períodos em aberto: nenhum';return;}
  try{
