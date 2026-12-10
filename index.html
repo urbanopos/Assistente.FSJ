@@ -2270,7 +2270,15 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
   panel.append(nav);
   status.style.cssText='font-size:0.85em;line-height:1.35;margin:6px 0 0';
   const legendButton=document.createElement('button');legendButton.type='button';legendButton.textContent='LEGENDA';legendButton.style.cssText='display:block;margin:8px auto 0';legendButton.setAttribute('aria-expanded','false');status.hidden=true;
-  legendButton.onclick=()=>{status.hidden=!status.hidden;legendButton.setAttribute('aria-expanded',String(!status.hidden));};
+  legendButton.style.touchAction='none';legendButton.style.userSelect='none';
+  status.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(340px,calc(100vw - 48px));box-sizing:border-box;background:#fff;color:#17382c;border:1px solid #ccd5cf;border-radius:12px;padding:16px;margin:0;font-size:14px;line-height:1.5;box-shadow:0 8px 32px #0005;z-index:100000;pointer-events:none';
+  const showLegend=()=>{status.hidden=false;legendButton.setAttribute('aria-expanded','true');};
+  const hideLegend=()=>{status.hidden=true;legendButton.setAttribute('aria-expanded','false');};
+  legendButton.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();legendButton.setPointerCapture(e.pointerId);showLegend();};
+  legendButton.onpointerup=hideLegend;legendButton.onpointercancel=hideLegend;legendButton.onlostpointercapture=hideLegend;legendButton.onblur=hideLegend;
+  legendButton.oncontextmenu=e=>e.preventDefault();
+  legendButton.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();showLegend();}};
+  legendButton.onkeyup=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();hideLegend();}};
   panel.append(legendButton,status);
  }else{
   nav.append(prev,month,next);panel.append(nav);panel.append(periodLabel);panel.append(grid);panel.append(status);
