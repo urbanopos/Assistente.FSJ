@@ -5162,4 +5162,11 @@ window.addEventListener('resize',()=>{if(overlay&&!mobile())close()});
 <script id="fsj-ficha-mobile-sem-voz-20261124">
 (()=>{function limparVoz(){if(!matchMedia('(max-width:700px)').matches)return;const ficha=document.getElementById('fichaPessoa');if(!ficha||ficha.classList.contains('hidden'))return;for(const b of ficha.querySelectorAll('button')){const label=(b.textContent||'').trim();if(/^(?:🎙️?\s*)?Voz$/i.test(label)||/^(?:🎙️?\s*)?Voz$/i.test(b.getAttribute('aria-label')||''))b.remove();}}document.addEventListener('DOMContentLoaded',()=>{limparVoz();const ficha=document.getElementById('fichaPessoa');if(ficha)new MutationObserver(limparVoz).observe(ficha,{childList:true,subtree:true});});})();
 </script>
+<style id="fsjOwnerConsultOnlyButtons">
+@media(max-width:1000px){
+ body.fsj-owner-operational #cadPessoas.fsj-people-consult-open #fsjPeopleMobileConsultAction,
+ body.fsj-owner-operational #cadPessoas.fsj-people-consult-open #fsjMobilePeopleConsultHeader,
+ body.fsj-owner-operational #cadPessoas.fsj-people-consult-open #refreshPeopleBtn{display:none!important}
+}
+</style>
 </body></html>
