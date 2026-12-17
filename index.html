@@ -4571,10 +4571,10 @@ const find=(re)=>all.find(b=>re.test(norm(b))&&!b.closest('dialog')&&b!==tv);
 const ids=['fsjHomeTaskRegisterButton','fsjHomeEmergencyButton','fsjHomePeopleButton','fsjHomeLeavesButton','fsjHomeRunningTasksButton'];
 const patterns=[/^tarefas não cumpridas$/,/^responder dúvidas e sugestões$/];
 const returns=all.filter(b=>/^avisos de devolução(?:\s*\(\d+\))?$/.test(norm(b))&&(board.contains(b)||b.closest('#fsjHomeAvisosDiagnosticoRow')));
-const counted=returns.find(b=>/\(\d+\)$/.test(norm(b)))||returns[0];
+const counted=returns.find(b=>/\(\d+\)$/.test(norm(b)))||returns.find(b=>b.dataset.fsjOwnerReturnSelected==='1')||returns[0];
 const buttons=[...ids.map(id=>document.getElementById(id)),...patterns.map(find),counted].filter(Boolean);
 for(const b of all.filter(b=>board.contains(b)&&(/^decidir folgas e envios nos feriados$/.test(norm(b))||(returns.includes(b)&&b!==counted))))b.classList.add('fsj-owner-home-redundant');
-if(counted)counted.classList.remove('fsj-owner-home-redundant');
+if(counted){counted.classList.remove('fsj-owner-home-redundant');if(counted.textContent.trim()!=='Avisos de devolução')counted.textContent='Avisos de devolução';counted.dataset.fsjOwnerReturnSelected='1';}
 for(let i=0;i<buttons.length;i++){const b=buttons[i];const visible=[...grid.children].filter(el=>!el.classList.contains('fsj-owner-home-redundant'));if(visible[i]!==b)grid.insertBefore(b,visible[i]||null);}
 const copy=document.getElementById('fsjHomeAvisosDiagnosticoRow');
 if(copy&&counted&&!copy.contains(counted))copy.classList.add('fsj-duplicate-return');
