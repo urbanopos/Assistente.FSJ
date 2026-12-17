@@ -5163,6 +5163,10 @@ window.addEventListener('resize',()=>{if(overlay&&!mobile())close()});
 (()=>{function limparVoz(){if(!matchMedia('(max-width:700px)').matches)return;const ficha=document.getElementById('fichaPessoa');if(!ficha||ficha.classList.contains('hidden'))return;for(const b of ficha.querySelectorAll('button')){const label=(b.textContent||'').trim();if(/^(?:🎙️?\s*)?Voz$/i.test(label)||/^(?:🎙️?\s*)?Voz$/i.test(b.getAttribute('aria-label')||''))b.remove();}}document.addEventListener('DOMContentLoaded',()=>{limparVoz();const ficha=document.getElementById('fichaPessoa');if(ficha)new MutationObserver(limparVoz).observe(ficha,{childList:true,subtree:true});});})();
 </script>
 <style>
+#cadPessoas.fsj-cadastro-restaurado:not(.fsj-consulta-direta) #personBasicHome,#cadPessoas.fsj-cadastro-restaurado:not(.fsj-consulta-direta) #personBasicFields,#cadPessoas.fsj-cadastro-restaurado:not(.fsj-consulta-direta) #fsjPeopleMobilePrimary,#cadPessoas.fsj-cadastro-restaurado:not(.fsj-consulta-direta) #fsjPeopleMobileConsultAction,#cadPessoas.fsj-cadastro-restaurado:not(.fsj-consulta-direta) #fsjPeopleMobileFormHeading{display:block!important;visibility:visible!important}
+#cadPessoas.fsj-cadastro-restaurado:not(.fsj-consulta-direta) #fsjPeopleMobileConsultAction{width:100%;background:#195e40!important;color:white!important}
+#cadPessoas.fsj-cadastro-restaurado.fsj-consulta-direta #fsjPeopleMobileConsultAction{display:none!important}
+
 #cadPessoas.fsj-consulta-direta #fsjPeopleMobileConsultAction,#cadPessoas.fsj-consulta-direta #fsjMobilePeopleConsultHeader,#cadPessoas.fsj-consulta-direta #refreshPeopleBtn,#cadPessoas.fsj-consulta-direta #fsjPeopleMobileFormHeading,#cadPessoas.fsj-consulta-direta #personBasicFields,#cadPessoas.fsj-consulta-direta #fsjOwnerAccessInPeople{display:none!important}
 #cadPessoas.fsj-consulta-direta #fsjPeopleMobilePrimary,#cadPessoas.fsj-consulta-direta #fsjPeopleMobileSelectSlot,#cadPessoas.fsj-consulta-direta #personBasicHome{display:block!important}
 </style><script>
@@ -5172,7 +5176,9 @@ function init(){
  const card=document.getElementById('cadPessoas'),sel=document.getElementById('personSelect'),slot=document.getElementById('fsjPeopleMobileSelectSlot'),ficha=document.getElementById('fichaPessoa'),home=document.getElementById('personBasicHome'),basic=document.getElementById('personBasicFields');
  if(!card||!sel||!slot||!ficha||!home||!basic)return;
  const original=sel.parentElement, parent=original.parentElement, next=original.nextSibling;
- window.fsjResetConsultaDireta=function(){if(!active())return;card.classList.remove('fsj-consulta-direta','fsj-people-consult-open');slot.hidden=true;ficha.classList.add('hidden');if(original.parentElement===slot)parent.insertBefore(original,next?.parentElement===parent?next:null);if(basic.parentElement!==home)home.appendChild(basic);};
+ window.fsjResetConsultaDireta=function(){if(!active())return;card.classList.add('fsj-cadastro-restaurado');card.classList.remove('fsj-consulta-direta','fsj-people-consult-open');slot.hidden=true;ficha.classList.add('hidden');if(original.parentElement===slot)parent.insertBefore(original,next?.parentElement===parent?next:null);if(basic.parentElement!==home)home.appendChild(basic);};
+ if(active())card.classList.add('fsj-cadastro-restaurado');
+ document.addEventListener('fsj:entry-validated',()=>{if(active())card.classList.add('fsj-cadastro-restaurado');});
  const previous=window.fsjPeopleMobileToggleConsult;
  window.fsjPeopleMobileToggleConsult=function(){if(!active())return previous?.();clearPerson();card.classList.add('fsj-consulta-direta');slot.hidden=false;slot.appendChild(original);ficha.classList.add('hidden');Promise.resolve(atualizarPessoas()).catch(()=>{});};
  sel.addEventListener('change',()=>{if(active()&&card.classList.contains('fsj-consulta-direta')&&!sel.value)ficha.classList.add('hidden');});
