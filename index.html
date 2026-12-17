@@ -4545,7 +4545,7 @@ function fsjCompactOwnerPersonSelector(sel){
 #dashboard #fsjOwnerIndicatorsRow{grid-column:1/-1!important;order:-40!important}
 #dashboard #fsjOwnerHomeMenuGrid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;width:100%!important;grid-column:1/-1!important;order:-30!important}
 #dashboard #fsjOwnerHomeMenuGrid>button{grid-column:auto!important;min-width:0!important;width:100%!important;margin:0!important;min-height:48px!important;white-space:normal!important;line-height:1.2!important;background:#175b40!important;color:#fff!important;border-radius:10px!important}
-#dashboard #fsjHomeAvisosDiagnosticoRow.fsj-duplicate-return{display:none!important}
+#dashboard #fsjHomeAvisosDiagnosticoRow.fsj-duplicate-return,#dashboard .fsj-owner-home-redundant{display:none!important}
 }
 </style>
 <script id="fsj-owner-home-source-js">
@@ -4569,12 +4569,15 @@ if(grid.parentElement!==board||top.nextElementSibling!==grid)top.after(grid);
 const all=[...document.querySelectorAll('button')];
 const find=(re)=>all.find(b=>re.test(norm(b))&&!b.closest('dialog')&&b!==tv);
 const ids=['fsjHomeTaskRegisterButton','fsjHomeEmergencyButton','fsjHomePeopleButton','fsjHomeLeavesButton','fsjHomeRunningTasksButton'];
-const patterns=[/^tarefas não cumpridas$/,/^decidir folgas e envios nos feriados$/,/^responder dúvidas e sugestões$/,/^avisos de devolução\s*\(\d+\)$/];
-const buttons=[...ids.map(id=>document.getElementById(id)),...patterns.map(find)];
-if(!buttons[8])buttons[8]=find(/^avisos de devolução$/);
-for(const b of buttons.filter(Boolean)){if(b.parentElement!==grid)grid.appendChild(b)}
+const patterns=[/^tarefas não cumpridas$/,/^responder dúvidas e sugestões$/];
+const returns=all.filter(b=>/^avisos de devolução(?:\s*\(\d+\))?$/.test(norm(b))&&(board.contains(b)||b.closest('#fsjHomeAvisosDiagnosticoRow')));
+const counted=returns.find(b=>/\(\d+\)$/.test(norm(b)))||returns[0];
+const buttons=[...ids.map(id=>document.getElementById(id)),...patterns.map(find),counted].filter(Boolean);
+for(const b of all.filter(b=>board.contains(b)&&(/^decidir folgas e envios nos feriados$/.test(norm(b))||(returns.includes(b)&&b!==counted))))b.classList.add('fsj-owner-home-redundant');
+if(counted)counted.classList.remove('fsj-owner-home-redundant');
+for(let i=0;i<buttons.length;i++){const b=buttons[i];const visible=[...grid.children].filter(el=>!el.classList.contains('fsj-owner-home-redundant'));if(visible[i]!==b)grid.insertBefore(b,visible[i]||null);}
 const copy=document.getElementById('fsjHomeAvisosDiagnosticoRow');
-if(copy&&buttons[8]&&!copy.contains(buttons[8]))copy.classList.add('fsj-duplicate-return');
+if(copy&&counted&&!copy.contains(counted))copy.classList.add('fsj-duplicate-return');
 }finally{locked=false}
 }
 function schedule(){clearTimeout(timer);timer=setTimeout(layout,100)}
