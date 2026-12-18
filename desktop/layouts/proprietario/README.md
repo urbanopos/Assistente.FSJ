@@ -75,3 +75,10 @@ Na tarefa diária, concluir o botão do dia marca apenas aquela ocorrência. O d
 ## Folgas e feriados nos calendários de tarefas
 
 Os calendários de consulta e de registro de tarefas usam as dispensas do calendário individual oficial antes de classificar atrasos. O botão-dia da tarefa em **Tarefas em Execução** leva a pessoa selecionada ao calendário. Folgas, férias e feriados gozados têm marcação própria e bloqueiam a conclusão naquele dia. O feriado trabalhado por autorização ou compensação é elegível, e a data da folga compensatória fica dispensada. Em consulta consolidada, o dia só é dispensado quando todos os responsáveis estão dispensados.
+
+
+## 20261218-home-desktop-avisos-01 — Página inicial Desktop Proprietário
+
+Solicitação de 18/12/2026: manter **Tarefas em Execução** e **Avisos de devolução** na última linha, lado a lado, com a mesma largura e altura. O botão duplicado com contador deixa de ser exibido; o botão sem contador continua acionando a consulta real existente. Alteração exclusivamente visual em `index.html`, condicionada à plataforma Desktop e à disponibilidade do botão de consulta exclusivo do Proprietário. O layout Celular, os demais perfis, a operação dos botões, os registros e as permissões não são modificados.
+
+Teste: contrato de atualização automática passou; cenário de geometria e clique foi acrescentado a `tests/desktop-proprietario-regressao.cjs` com dados fictícios. A execução local da suíte visual foi impedida pela ausência do binário Chromium; conferir resultado do GitHub Actions. Atualização Web pelo mecanismo habitual ao abrir/retomar com segurança. Referência de recuperação: `f8f3888c0ada1b62d38b1a699f2b9899520442b7` (reverter somente este patch, sem restaurar dados ou modificar a VM). Aguardando publicação e validação do Proprietário na sessão real.

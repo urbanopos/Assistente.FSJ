@@ -1104,3 +1104,10 @@ A atualização Web é automática ao abrir ou retomar em condição segura. Ver
 ### 20261218-acompanhamento-aprovada-02 — aguardando validação
 
 Esta regra substitui a orientação anterior. Após aprovação pelo Gestor ou Proprietário, só os dias de execução de tarefas periódicas não diárias passam de CONCLUÍDA a APROVADA. Os demais mantêm CUMPRIDA, FOLGA, FÉRIAS ou FERIADO. O período inteiro permanece bloqueado para nova conclusão. Conferir nos três perfis uma conclusão aprovada e outra pendente em períodos distintos. Testes de aprovação e atualização automática passaram. A Web atualiza ao abrir ou retomar com segurança. Recuperação pelos commits 7c298c2 na Web e e0e3413 na área privada, sem alterar dados ou permissões.
+
+
+## 20261218-home-desktop-avisos-01 — Página inicial Desktop Proprietário
+
+Solicitação de 18/12/2026: manter **Tarefas em Execução** e **Avisos de devolução** na última linha, lado a lado, com a mesma largura e altura. O botão duplicado com contador deixa de ser exibido; o botão sem contador continua acionando a consulta real existente. Alteração exclusivamente visual em `index.html`, condicionada à plataforma Desktop e à disponibilidade do botão de consulta exclusivo do Proprietário. O layout Celular, os demais perfis, a operação dos botões, os registros e as permissões não são modificados.
+
+Teste: contrato de atualização automática passou; cenário de geometria e clique foi acrescentado a `tests/desktop-proprietario-regressao.cjs` com dados fictícios. A execução local da suíte visual foi impedida pela ausência do binário Chromium; conferir resultado do GitHub Actions. Atualização Web pelo mecanismo habitual ao abrir/retomar com segurança. Referência de recuperação: `f8f3888c0ada1b62d38b1a699f2b9899520442b7` (reverter somente este patch, sem restaurar dados ou modificar a VM). Aguardando publicação e validação do Proprietário na sessão real.

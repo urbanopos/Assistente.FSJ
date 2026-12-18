@@ -512,3 +512,44 @@ test('Celular Proprietário ajusta as Concluídas à altura e mantém toda a seq
     await browser.close();
   }
 });
+
+
+test('Início Desktop Proprietário: execução e avisos dividem a última linha sem duplicar a consulta', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1914, height: 912 } });
+    const dashboard = index.match(/<div id="dashboard" class="grid">[^\n]+/)[0];
+    await page.setContent('<!doctype html><html data-fsj-platform="desktop"><head>'+styles+'</head><body>'+dashboard+'</body></html>');
+    await page.evaluate(() => {
+      const board=document.getElementById('dashboard');
+      const b=document.createElement('button');
+      b.id='fsjHomeReturnedCases';
+      b.textContent='Avisos de devolução (1)';
+      b.onclick=()=>window.consultaAberta=true;
+      board.append(b);
+      window.navTo=id=>window.destino=id;
+    });
+    const running=page.locator('#fsjHomeRunningTasksButton');
+    const notices=page.locator('#fsjHomeAvisosDiagnosticoRow>button');
+    const counted=page.locator('#fsjHomeReturnedCases');
+    assert.equal(await counted.isVisible(),false);
+    for(const width of [1914,1280]) {
+      await page.setViewportSize({width,height:912});
+      const a=await running.boundingBox(), b=await notices.boundingBox();
+      assert.ok(a&&b&&Math.abs(a.y-b.y)<2);
+      assert.ok(Math.abs(a.width-b.width)<2 && Math.abs(a.height-b.height)<2);
+      assert.ok(a.x+a.width<=b.x);
+    }
+    await notices.click();
+    assert.equal(await page.evaluate(()=>window.consultaAberta),true);
+    await running.click();
+    assert.equal(await page.evaluate(()=>window.destino),'tarefasEmExecucao');
+    await counted.evaluate(b=>b.hidden=true);
+    assert.equal(await running.evaluate(b=>getComputedStyle(b).gridColumn),'1 / -1');
+    await page.evaluate(()=>{document.documentElement.dataset.fsjPlatform='celular';document.getElementById('fsjHomeReturnedCases').hidden=false});
+    await page.setViewportSize({width:393,height:800});
+    assert.equal(await counted.isVisible(),true,'A regra Desktop não pode ocultar o botão no Celular');
+  } finally {
+    await browser.close();
+  }
+});
