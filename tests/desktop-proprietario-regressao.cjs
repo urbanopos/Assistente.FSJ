@@ -569,14 +569,14 @@ test('Início Desktop Proprietário: execução e avisos dividem a última linha
   }
 });
 
-test('Link Concluídas do Desktop Proprietário consulta Tarefas em Execução sem filtros residuais', async () => {
+test('Links de situação do Desktop Proprietário consultam Tarefas em Execução sem filtros residuais', async () => {
   const browser = await chromium.launch();
   try {
     for (const desktop of [true, false]) {
       const page = await browser.newPage({ viewport: desktop ? { width: 1440, height: 900 } : { width: 393, height: 800 }, isMobile: !desktop });
       page.setDefaultTimeout(5000);
       await page.route('**/*', route => route.abort());
-      const dashboardLink = index.match(/<a\b[^>]*aria-label="Ver tarefas concluídas"[^>]*>[\s\S]*?<\/a>/)[0];
+      const dashboardLink = [...index.matchAll(/<a\b[^>]*aria-label="Ver tarefas (?:em aberto|concluídas|pendentes|com perguntas)"[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]).join('');
       await page.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>.hidden{display:none}</style><main><div id="gestor"><div id="dashboard">'+dashboardLink+'</div><div id="tarefasPorSituacao" class="hidden"></div><div id="demandas" class="hidden">Minhas Tarefas</div>'+executionPanel+'</div></main>');
       await page.evaluate(desktop => {
         const items = [
@@ -608,7 +608,10 @@ test('Link Concluídas do Desktop Proprietário consulta Tarefas em Execução s
               task('p','Tar-144','pontual','Concluída',['owner']),
               task('a','Tar-145','semanal','Concluída',['carlos']), // período aprovado, ausente dos pendentes
               task('o','Tar-146','pontual','Em aberto',['carlos']),
-              task('x','Tar-147','pontual','Arquivado',['carlos'])
+              task('x','Tar-147','pontual','Arquivado',['carlos']),
+              task('n','Tar-148','quinzenal','Pendente',['carlos']),
+              task('g','Tar-149','pontual','Pendente',['carlos'],'g'),
+              task('q','Tar-150','pontual','Aguardando gestão',['carlos'])
             ]
           }
         });
@@ -655,6 +658,32 @@ test('Link Concluídas do Desktop Proprietário consulta Tarefas em Execução s
         // O caminho já homologado do Celular não é alterado por esta correção Desktop.
         assert.equal(await page.evaluate(()=>window.resumo),'Concluída');
         assert.equal(await page.locator('#tarefasPorSituacao').isVisible(),true);
+      }
+      // As outras situações usam o mesmo conjunto contado no painel e os filtros do módulo.
+      for(const [label,situation] of [['Ver tarefas em aberto','Em aberto'],['Ver tarefas pendentes','Pendente']]){
+        await page.evaluate(()=>navTo('dashboard'));
+        const expected=await page.evaluate(s=>fsjTarefasConsultaSituacao(s).map(t=>t.text).sort(),situation);
+        const counter=page.getByRole('link',{name:label});
+        await counter.locator('b').evaluate((b,n)=>b.textContent=String(n),expected.length);
+        await counter.click();
+        await page.waitForFunction(({desktop,situation})=>desktop
+          ?currentPage==='tarefasEmExecucao'&&document.getElementById('fsjExecucaoStatus')?.value===situation
+          :currentPage==='tarefasPorSituacao'&&window.resumo===situation,{desktop,situation});
+        if(desktop){
+          const actual=await page.locator('#fsjExecucaoLista .fsj-task-number').allTextContents();
+          assert.deepEqual(actual.map(s=>s.match(/Tarefa [a-z]/)[0]).sort(),expected);
+          assert.equal(actual.length,Number(await counter.textContent()));
+          assert.equal(await page.locator('#fsjArquivoPessoa').inputValue(),'');
+          assert.equal(await page.locator('#fsjExecucaoNumero').inputValue(),'');
+          assert.equal(await page.locator('#fsjExecucaoCategorias [aria-pressed="true"]').count(),0);
+          assert.ok((await page.locator('#fsjExecucaoPaginador strong').textContent()).startsWith('1 / '));
+          assert.equal(await page.locator('#demandas').isVisible(),false);
+          // Deixar filtros residuais para a próxima entrada pelo contador.
+          await page.locator('#fsjArquivoPessoa').selectOption('owner');
+          await page.locator('#fsjExecucaoNumero').fill('146');
+        }else{
+          assert.equal(await page.locator('#tarefasPorSituacao').isVisible(),true);
+        }
       }
       await page.close();
     }
