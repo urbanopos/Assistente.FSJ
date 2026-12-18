@@ -25,15 +25,13 @@
   }catch{}
   return null;
  }
- function approvedDay(cell,period,mark,executed){
-  const title=['APROVADO',date(period.periodo_inicio)+' a '+date(period.periodo_fim),mark?.description].filter(Boolean);
+ function approvedDay(cell,period,mark){
+  const title=['APROVADA',date(period.periodo_inicio)+' a '+date(period.periodo_fim),mark?.description].filter(Boolean);
   cell.title=title.join(' · ');
   cell.setAttribute('aria-label',cell.querySelector('b').textContent+' · '+cell.title);
-  cell.querySelector('small').textContent=['APROVADO',mark?.label].filter(Boolean).join(' · ');
-  if(executed||!mark){
-   cell.style.background=executed?'#167044':'#dbeafe';
-   cell.style.color=executed?'white':'#185aa0';
-  }
+  cell.querySelector('small').textContent=['APROVADA',mark?.label].filter(Boolean).join(' · ');
+  cell.style.background='#167044';
+  cell.style.color='white';
  }
  function display(cell,day,number,state,mark){
   const [color,label,ink]={

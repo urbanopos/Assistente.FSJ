@@ -322,11 +322,11 @@ function fsjCalendarioExecutor(info){
     const execution=approved.concluida_em&&new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Recife'}).format(new Date(approved.concluida_em))===date;
     button.style.background=execution?'#167044':'#dbeafe';button.style.color=execution?'white':'#185aa0';
     const mark=document.createElement('small');mark.style.cssText='display:block;font-size:clamp(7px,2vw,10px)';
-    mark.textContent='Aprovado';button.append(mark);button.title=date+' — Aprovado';
+    mark.textContent=execution?'Aprovada':badge?'':'Cumprida';button.append(mark);button.title=date+' — '+mark.textContent;
     if(badge){
      if(!execution){button.style.background=badge.color;button.style.color='#17382c';}
-     mark.style.whiteSpace='normal';mark.textContent+=' · '+badge.label;
-     button.title+=' · '+badge.description;
+     mark.style.whiteSpace='normal';mark.textContent+=(execution?' · ':'')+badge.label;
+     button.title+=(execution?' · ':'')+badge.description;
     }
     grid.append(button);continue;
    }

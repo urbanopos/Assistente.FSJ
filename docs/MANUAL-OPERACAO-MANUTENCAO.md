@@ -1100,3 +1100,7 @@ Atualização web automática. Validar no celular a virada de sábado para domin
 Em Tarefas em Execução, abra uma tarefa periódica não diária. Proprietário e Gestor autorizado veem APROVADO nos dias do intervalo arquivado da tarefa original, inclusive ao mudar de mês. Folgas, férias e feriados mantêm a identificação. A consulta não aprova tarefas. Se as aprovações estiverem indisponíveis, consulte a legenda e reabra a tela com a sessão ativa.
 
 A atualização Web é automática ao abrir ou retomar em condição segura. Verifique uma semana aprovada e outra apenas concluída. Testes de aprovação, autorização, períodos, espelho e atualização passaram. A suíte geral mantém três falhas anteriores em rodapé, seletores e datas semanais. Para recuperação, restaure os arquivos Web de 2ab313d antes de retornar o serviço de períodos à versão 3. Preserve os registros e a cópia de segurança.
+
+### 20261218-acompanhamento-aprovada-02 — aguardando validação
+
+Esta regra substitui a orientação anterior. Após aprovação pelo Gestor ou Proprietário, só os dias de execução de tarefas periódicas não diárias passam de CONCLUÍDA a APROVADA. Os demais mantêm CUMPRIDA, FOLGA, FÉRIAS ou FERIADO. O período inteiro permanece bloqueado para nova conclusão. Conferir nos três perfis uma conclusão aprovada e outra pendente em períodos distintos. Testes de aprovação e atualização automática passaram. A Web atualiza ao abrir ou retomar com segurança. Recuperação pelos commits 7c298c2 na Web e e0e3413 na área privada, sem alterar dados ou permissões.

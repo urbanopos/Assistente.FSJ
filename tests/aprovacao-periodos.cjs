@@ -54,7 +54,7 @@ test('Executor vê cada dia aprovado bloqueado, inclusive na virada de mês',asy
   await page.addScriptTag({content:`
    const detail=document.getElementById('detail'),status=document.getElementById('message'), token='fake',endpoint='https://example.invalid/resposta-tarefa';
    const post=async()=>({dias:[],feriados:[{dia:'2026-12-03',nome:'Teste'}],indisponiveis:[{dia:'2026-12-04',tipo:'leave'}]});
-   window.fetch=async()=>({ok:true,json:async()=>({approved:[{periodo_inicio:'2026-11-29',periodo_fim:'2026-12-05'}]})});
+   window.fetch=async()=>({ok:true,json:async()=>({approved:[{periodo_inicio:'2026-11-29',periodo_fim:'2026-12-05',concluida_em:'2026-11-30T12:00:00Z'}]})});
   `+s.slice(s.indexOf('async function fsjConsultarAprovacoes('),s.indexOf('\nasync function load()',s.indexOf('function fsjCalendarioExecutor(')))+"\nfsjCalendarioExecutor({periodicidade:'semanal'});"});
   const marked=page.locator('button[data-situacao=aprovado]:disabled');
   await marked.first().waitFor();assert.equal(await marked.count(),5);
@@ -62,7 +62,8 @@ test('Executor vê cada dia aprovado bloqueado, inclusive na virada de mês',asy
   assert.equal(await marked.filter({hasText:'FOLGA'}).count(),1);
   await page.getByText('←',{exact:true}).click();
   assert.equal(await marked.count(),2);
-  assert.match(await marked.first().innerText(),/Aprovado/);
+  assert.match(await marked.first().innerText(),/Cumprida/);
+  assert.match(await marked.last().innerText(),/Aprovada/);
  }finally{await browser.close()}
 });
 test('Gestor consulta os períodos e só confirma com autorização do serviço',async()=>{
@@ -108,7 +109,7 @@ test('Número inicial atravessa várias ocorrências sem renumerar os registros'
  assert.equal(task.codigo_tarefa,'Tar-266');
 });
 
-test('Acompanhamento mostra APROVADO por intervalo e preserva as demais conclusões',async()=>{
+test('Acompanhamento mostra APROVADA só nas conclusões do intervalo e preserva as demais conclusões',async()=>{
  const browser=await chromium.launch();
  try{
   const page=await browser.newPage(devices['Pixel 5']);
@@ -129,9 +130,11 @@ test('Acompanhamento mostra APROVADO por intervalo e preserva as demais conclus�
   });
   const cells=page.locator('[data-competencia]');
   await cells.first().waitFor();
-  assert.equal(await page.locator('[data-competencia=approved]').count(),12);
-  assert.equal(await cells.nth(14).locator('small').textContent(),'APROVADO · FOLGA');
-  assert.equal(await cells.nth(1).locator('small').textContent(),'APROVADO · FERIADO');
+  assert.equal(await page.locator('[data-competencia=approved]').count(),2);
+  assert.equal(await cells.nth(14).locator('small').textContent(),'APROVADA · FOLGA');
+  assert.equal(await cells.nth(1).locator('small').textContent(),'FERIADO');
+  assert.equal(await cells.nth(15).locator('small').textContent(),'APROVADA');
+  assert.equal(await cells.nth(16).locator('small').textContent(),'CUMPRIDA');
   assert.equal(await cells.nth(6).locator('small').textContent(),'CONCLUÍDA');
  }finally{await browser.close()}
 });

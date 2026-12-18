@@ -17,7 +17,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FSJ</title>
-<meta name="fsj-build" content="20261218-acompanhamento-aprovado-01">
+<meta name="fsj-build" content="20261218-acompanhamento-aprovada-02">
 <meta name="theme-color" content="#e2f6fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FSJ">
@@ -813,7 +813,7 @@ async function copiarLinkReserva(){
  try{if(!navigator.clipboard?.writeText)throw Error('Clipboard indisponivel');await navigator.clipboard.writeText(link);status.textContent='Link copiado. Cole na mensagem que desejar enviar.';}
  catch{status.replaceChildren(document.createTextNode('Copie este link: '));const input=document.createElement('input');input.value=link;input.readOnly=true;input.setAttribute('aria-label','Link do Assistente FSJ.VM');status.append(input);input.focus();input.select();}
 }
-const FSJ_BUILD='20261218-acompanhamento-aprovado-01';
+const FSJ_BUILD='20261218-acompanhamento-aprovada-02';
 const fsjDataHora=x=>new Date(x).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const fsjAbertoEm=new Date();
 ultimaAtualizacao.textContent='Verificando atualização…';
@@ -2449,9 +2449,9 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
      }else if(!label.textContent.includes(mark.label))label.textContent+=' · '+mark.label;
      cell.title=date+' — '+mark.description;
     }
-    if(approved&&!registered&&!interrupted){
+    if(approved&&!registered&&!interrupted&&(completed||FSJTaskPeriods.date(approved.concluida_em)===date)){
      cell.dataset.competencia='approved';
-     FSJPeriodReview.approvedDay(cell,approved,absence?.mark,completed||FSJTaskPeriods.date(approved.concluida_em)===date);
+     FSJPeriodReview.approvedDay(cell,approved,absence?.mark);
     }
     grid.append(cell);
    }
@@ -3154,7 +3154,7 @@ document.addEventListener('focusout',()=>setTimeout(fsjApplyUpdate,0));
 setInterval(()=>{fsjApplyUpdate();fsjCheckUpdate()},60000);
 
 </script><script src="./calendar-records.js?v=20261105-relatorio-mensal-11"></script><script src="./weekly-off-manager.js?v=20261218-selecao-ativos-01"></script><script src="./supervisor-manager.js?v=20261026-supervisor-coluna-06"></script><script src="./proprietario.js?v=20261029-titular-15"></script>
-<script src="./period-review.js?v=4"></script>
+<script src="./period-review.js?v=5"></script>
 <script src="./task-periods.js?v=20261210-semana-domingo"></script>
 <script src="./celular/paginas-de-tarefas.js?v=20261129-01"></script>
 <script src="./celular/ocorrencias-proprietario.js?v=20261129-paginas-01"></script>
