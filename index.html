@@ -17,7 +17,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FSJ</title>
-<meta name="fsj-build" content="20261218-aprovacao-periodos-01">
+<meta name="fsj-build" content="20261218-aprovacao-periodos-02">
 <meta name="theme-color" content="#e2f6fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FSJ">
@@ -822,7 +822,7 @@ async function copiarLinkReserva(){
  try{if(!navigator.clipboard?.writeText)throw Error('Clipboard indisponivel');await navigator.clipboard.writeText(link);status.textContent='Link copiado. Cole na mensagem que desejar enviar.';}
  catch{status.replaceChildren(document.createTextNode('Copie este link: '));const input=document.createElement('input');input.value=link;input.readOnly=true;input.setAttribute('aria-label','Link do Assistente FSJ.VM');status.append(input);input.focus();input.select();}
 }
-const FSJ_BUILD='20261218-aprovacao-periodos-01';
+const FSJ_BUILD='20261218-aprovacao-periodos-02';
 const fsjDataHora=x=>new Date(x).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const fsjAbertoEm=new Date();
 ultimaAtualizacao.textContent='Verificando atualização…';
@@ -2362,6 +2362,10 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
  const today=fsjDia(new Date()),start=FSJTaskPeriods.date(t.created);
  const periodicNonDaily=!!FSJTaskPeriods.durations[freq];
  const approvalEligible=window.FSJPeriodReview?.supported(freq);
+ // A consulta Desktop do Proprietário proíbe registrar uma nova execução,
+ // mas não bloqueia a confirmação de uma conclusão já comprovada pelo servidor.
+ const desktopOwnerCalendar=window.FSJ_PLATFORM?.platform==='desktop'||(window.FSJ_PLATFORM?.platform!=='celular'&&!window.matchMedia('(max-width:700px)').matches);
+ const allowPeriodApproval=approvalEligible&&(!somenteConsulta||desktopOwnerCalendar);
  const periodForMonth=()=>periodicNonDaily?FSJTaskPeriods.bounds(freq,t.created,cursor.getFullYear()+'-'+String(cursor.getMonth()+1).padStart(2,'0')+'-15'):null;
  const period=periodForMonth();
  const firstMandatory=periodicNonDaily?FSJTaskPeriods.firstForFrequency(freq,t.created):'';
@@ -2426,7 +2430,7 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
    if(!overlay.isConnected||request!==drawSequence)return;
    const [approvalOn,pending]=await Promise.all([
      approvalEligible?FSJPeriodReview.approvals(fsjChamarPeriodos,t.id):null,
-     approvalEligible&&!somenteConsulta&&!archived?fsjChamarPeriodos({action:'pendentes'}).catch(()=>null):null
+     allowPeriodApproval&&!archived?fsjChamarPeriodos({action:'pendentes'}).catch(()=>null):null
     ]);
    if(!overlay.isConnected||request!==drawSequence)return;
    const competenceDays=validReturns.map(x=>FSJTaskPeriods.date(x.dia_previsto)||FSJTaskPeriods.date(x.criado_em)).filter(Boolean);
@@ -2436,6 +2440,7 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
     'Verde: CONCLUÍDA • Vermelho: NÃO CONCLUÍDA (prazo vencido) • Verde claro: folga • Amarelo: feriado • Azul claro: férias • Cinza: sem vencimento ou futuro')
     +(pessoaId&&!somenteConsulta&&!archived?' • Toque em um dia habilitado para registrar a conclusão como Proprietário.':'');
    if(approvalEligible)status.textContent+=(approvalOn?' • Roxo: APROVADA (dias de trabalho).':' • Aprovações indisponíveis.');
+   if(allowPeriodApproval&&!archived)status.textContent+=pending?.edit===true?' • Clique em CONCLUÍDA para confirmar a aprovação exclusivamente do período.':' • Consulta de períodos pendentes indisponível; reabra o calendário para aprovar.';
    if(hiddenMonth&&!periodicNonDaily){status.textContent='Período concluído em '+completion.split('-').reverse().join('/')+'. Sem ocorrência neste mês.';return;}
    for(let day=1;day<=new Date(y,m+1,0).getDate();day++){
     const date=prefix+'-'+String(day).padStart(2,'0');
@@ -2466,9 +2471,10 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
       const mark=absence?.mark||(absence?.tipo?{label:({holiday:'FERIADO',vacation:'FÉRIAS',leave:'FOLGA'})[absence.tipo]||'FOLGA',color:({holiday:'#f9e3a9',vacation:'#c9dcfa',leave:'#bde7c9'})[absence.tipo]||'#bde7c9',description:reason}:null);
       const working=FSJPeriodReview.approvedDay(cell,approved,mark);
       cell.dataset.competencia=working?'approved':absence?.tipo||'dispensada';
-     }else if(absences.length&&approvalEligible&&approvalOn&&pending?.edit===true&&Array.isArray(pending.items)&&!registered&&!interrupted&&!afterInterruption){
+     }else if(absences.length&&allowPeriodApproval&&approvalOn&&pending?.edit===true&&Array.isArray(pending.items)&&!registered&&!interrupted&&!afterInterruption){
       const item=FSJPeriodReview.forDay(pending.items,t,date);
       if(item){
+       cell.dataset.competencia='done';
        label.textContent='CONCLUÍDA'+(absence?.mark?' · '+absence.mark.label:'');
        if(!absence){cell.style.background='#167044';cell.style.color='white'}
        FSJPeriodReview.bindApproval(cell,item,date,fsjChamarPeriodos,async p=>{

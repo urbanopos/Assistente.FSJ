@@ -185,3 +185,44 @@ test('Clique real em CONCLUÍDA no calendário operacional do Proprietário, cel
   }
  }finally{await browser.close()}
 });
+
+test('Desktop Proprietário: consulta histórica da série semanal 000142 permite aprovar o dia concluído sem habilitar registro novo',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:1280,height:800}});page.setDefaultTimeout(4000);
+  await page.clock.install({time:new Date('2026-12-18T15:00:00Z')});
+  await page.setContent('<body></body>');
+  const html=read('index.html');
+  for(const path of ['task-periods.js','period-review.js'])await page.addScriptTag({path});
+  await page.addScriptTag({content:html.slice(html.indexOf('async function fsjCalendarioExecucaoDesktop('),html.indexOf('function fsjAcoesPontuaisProprietario('))});
+  await page.evaluate(async()=>{
+   const p={root:'root',task:'child',code:'Tar-000142',inicio:'2026-12-06',fim:'2026-12-12',reference:'2026-12-12',completedAt:'2026-12-12T11:01:29Z',completion:'proof12'};
+   let approved=false;window.writes=[];window.confirmed=false;window.confirmations=0;
+   Object.assign(window,{fsjDia:()=> '2026-12-18',fsjOwnerVerified:true,S:{people:[{id:'p',name:'Executor'}]},FSJ_PLATFORM:{platform:'desktop'},fsjFrequency:t=>t.frequency,fsjFrequencyLabel:t=>t.frequency,names:()=> 'Executor',
+    confirm:()=>{window.confirmations++;return window.confirmed},
+    fsjChamarPeriodos:async b=>{
+     if(b.action==='pendentes')return {items:approved?[]:[p],edit:true};
+     if(b.action==='aprovados')return {approved:approved?[{periodo_inicio:p.inicio,periodo_fim:p.fim,concluida_em:p.completedAt}]:[]};
+     if(b.action==='aprovar'){window.writes.push(b);approved=true;return {approved:true}}
+    },
+    api:async path=>path.includes('/functions/')?{indisponiveis:[{dia:'2026-12-08',tipo:'holiday',motivo:'Feriado'},{dia:'2026-12-11',tipo:'leave',motivo:'Folga semanal'}],feriados:[{dia:'2026-12-08',nome:'Feriado'}]}:[{tipo:'sim',dia_previsto:'2026-12-12',criado_em:'2026-12-12T11:01:29Z'}]});
+   await fsjCalendarioExecucaoDesktop({id:'child',code:'Tar-000255',originalCode:'Tar-000142',created:'2026-11-26T03:00:00Z',frequency:'semanal',personIds:['p'],status:'Entregue'},'2026-12','p',true);
+  });
+  const cells=page.locator('[data-competencia]'),day=cells.nth(11);
+  await day.getByText('CONCLUÍDA',{exact:true}).waitFor();
+  assert.equal(await day.getAttribute('role'),'button','calendário em consulta também deve permitir confirmar');
+  assert.equal(await cells.nth(12).getAttribute('role'),null,'consulta não registra execução nova');
+  await day.click();
+  assert.equal(await page.evaluate(()=>window.confirmations),1);
+  assert.equal(await page.evaluate(()=>window.writes.length),0);
+  await page.evaluate(()=>window.confirmed=true);
+  await day.click();
+  await day.getByText('APROVADA',{exact:true}).waitFor();
+  assert.equal(await page.locator('[data-competencia=approved]').count(),5);
+  assert.equal(await cells.nth(7).locator('small').textContent(),'FERIADO');
+  assert.equal(await cells.nth(10).locator('small').textContent(),'FOLGA');
+  assert.notEqual(await cells.nth(12).locator('small').textContent(),'APROVADA');
+  assert.equal(await day.evaluate(el=>el.style.backgroundColor),'rgb(107, 33, 168)');
+  assert.deepEqual(await page.evaluate(()=>window.writes),[{action:'aprovar',root:'root',inicio:'2026-12-06',fim:'2026-12-12',completion:'proof12',dia:'2026-12-12'}]);
+ }finally{await browser.close()}
+});
