@@ -1062,3 +1062,5 @@ Para futuras edições, adote a versão homologada como base. O quadro é `quadr
 ## Seleção no celular do Proprietário — 20261217-seletores-proprietario-01
 
 Ao tocar no campo, use as setas para percorrer cinco opções por página. Fechar cancela sem modificar o campo. A lista de pessoas omite inativos. A atualização web segue o fluxo automático ao abrir ou retomar em condição segura. A instalação no aparelho e a homologação pelo Proprietário continuam pendentes. Consulte [Celular operacional](celular-operacional.md) para testes e recuperação.
+
+Na versão 20261217-seletores-proprietario-02, a janela sempre abre na primeira página. As instruções de seleção de pessoa ficam no campo vazio. Reabrir e fechar mantém a escolha anterior, mesmo quando ela está na segunda página. Referência para recuperação desta correção específica em 9d04ff4. Validação no aparelho pendente.

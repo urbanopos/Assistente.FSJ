@@ -23,6 +23,7 @@ test('Seletores do Proprietário no celular',async()=>{
    await page.evaluate(id=>{
     let el=document.getElementById(id);
     if(!el){el=document.createElement('select');el.id=id;document.body.append(el)}
+    if(id==='personSelect'||id==='taskPersonPicker')el.add(new Option('Selecione uma pessoa…',''));
     ['Dora','Érica','Ana','Zélia','Bruno','Carlos','Beto'].forEach((name,i)=>el.add(new Option(name,String(i+1))));
     if(id==='fsjArquivoPessoa')fsjCompactOwnerPersonSelector(el);
     window.events=[];
@@ -35,7 +36,11 @@ test('Seletores do Proprietário no celular',async()=>{
    await trigger.tap();
    await page.getByText('→',{exact:true}).tap();
    assert.equal(await page.locator('.fsj-choice-nav span').textContent(),'2 / 2');
+   if(id!=='taskPriority')assert.deepEqual(await choices.allTextContents(),['Zélia']);
    await choices.last().tap();
+   await trigger.tap();
+   assert.equal(await page.locator('.fsj-choice-nav span').textContent(),'1 / 2');
+   await page.getByText('Fechar',{exact:true}).tap();
    assert.equal(await page.locator('#'+id).inputValue(),'4');
    assert.deepEqual(await page.evaluate(()=>events),id==='demandaFuncionario'?['change4']:['input4','change4']);
   }
