@@ -666,6 +666,7 @@ test('Links de situação do Desktop Proprietário consultam Tarefas em Execuç�
         const expected=await page.evaluate(s=>fsjTarefasConsultaSituacao(s).map(t=>t.text).sort(),situation);
         const counter=page.getByRole('link',{name:label});
         await counter.locator('b').evaluate((b,n)=>b.textContent=String(n),expected.length);
+        const displayedCount=Number(await counter.textContent());
         await counter.click();
         await page.waitForFunction(({desktop,situation})=>desktop
           ?currentPage==='tarefasEmExecucao'&&document.getElementById('fsjExecucaoStatus')?.value===situation
@@ -673,7 +674,7 @@ test('Links de situação do Desktop Proprietário consultam Tarefas em Execuç�
         if(desktop){
           const actual=await page.locator('#fsjExecucaoLista .fsj-task-number').allTextContents();
           assert.deepEqual(actual.map(s=>s.match(/Tarefa [a-z]/)[0]).sort(),expected);
-          assert.equal(actual.length,Number(await counter.textContent()));
+          assert.equal(actual.length,displayedCount);
           assert.equal(await page.locator('#fsjArquivoPessoa').inputValue(),'');
           assert.equal(await page.locator('#fsjExecucaoNumero').inputValue(),'');
           assert.equal(await page.locator('#fsjExecucaoCategorias [aria-pressed="true"]').count(),0);
