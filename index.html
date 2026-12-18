@@ -2060,7 +2060,7 @@ async function abrirDemandasSituacao(situacao){
   await fsjAtualizarRetornos();
   // Os contadores de tarefas do Desktop Proprietário abrem a consulta operacional.
   // Concluída inclui períodos ainda não aprovados, conforme o filtro existente.
-  if(['Em aberto','Concluída','Pendente'].includes(situacao)&&window.FSJ_PLATFORM?.platform==='desktop'&&window.fsjOwnerVerified===true&&!window.fsjExited){
+  if(['Em aberto','Concluída','Pendente','Aguardando gestão'].includes(situacao)&&window.FSJ_PLATFORM?.platform==='desktop'&&window.fsjOwnerVerified===true&&!window.fsjExited){
    navTo('tarefasEmExecucao');
    if(currentPage!=='tarefasEmExecucao')return;
    const lista=document.getElementById('fsjExecucaoLista');
@@ -2649,7 +2649,9 @@ function fsjRenderTarefasEmExecucao(){
   if(!statusLabel){
    statusLabel=document.createElement('label');statusLabel.id='fsjExecucaoStatusLabel';statusLabel.textContent='Situação da tarefa ';
    const sel=document.createElement('select');sel.id='fsjExecucaoStatus';
-   [['Em aberto','Em aberto (padrão)'],['Em andamento','Em andamento'],['Pendente','Pendente'],['Concluída','Concluída'],['Arquivado','Arquivadas'],['Interrompida','Tarefas interrompidas'],['','Todas as situações']].forEach(([value,label])=>sel.add(new Option(label,value)));
+   const situacoes=[['Em aberto','Em aberto (padrão)'],['Em andamento','Em andamento'],['Pendente','Pendente'],['Concluída','Concluída'],['Arquivado','Arquivadas'],['Interrompida','Tarefas interrompidas'],['','Todas as situações']];
+   if(window.FSJ_PLATFORM?.platform==='desktop'&&window.fsjOwnerVerified===true)situacoes.splice(3,0,['Aguardando gestão','Perguntas (aguardando gestão)']);
+   situacoes.forEach(([value,label])=>sel.add(new Option(label,value)));
    sel.addEventListener('change',()=>{
     const numero=document.getElementById('fsjExecucaoNumero');
     if(numero)numero.value='';
