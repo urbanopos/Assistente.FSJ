@@ -596,7 +596,7 @@ test('Link Concluídas do Desktop Proprietário consulta Tarefas em Execução s
             if(id==='tarefasEmExecucao')fsjRenderTarefasEmExecucao();
             if(id==='tarefasPorSituacao')fsjRenderTarefasPorSituacao();
           },
-          fsjRenderTarefasPorSituacao(){window.resumo=window.fsjFiltroResumoSituacao;},
+          fsjRenderTarefasPorSituacao(){window.resumo=window.fsjFiltroResumoSituacao;document.getElementById('tarefasPorSituacao').textContent='Consulta por situação: '+window.resumo;},
           async fsjAtualizarRetornos(){await fsjConsultarPendencias();},
           api:async()=>({items}),
           S:{
