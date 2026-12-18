@@ -107,3 +107,31 @@ test('Número inicial atravessa várias ocorrências sem renumerar os registros'
  assert.deepEqual(cards.map(t=>t.codigo_tarefa),['Tar-152','Tar-123']);
  assert.equal(task.codigo_tarefa,'Tar-266');
 });
+
+test('Acompanhamento mostra APROVADO por intervalo e preserva as demais conclusões',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage(devices['Pixel 5']);
+  page.setDefaultTimeout(3000);
+  const html=read('index.html');
+  for(const path of ['task-periods.js','period-review.js'])await page.addScriptTag({path});
+  await page.addScriptTag({content:html.slice(html.indexOf('async function fsjCalendarioExecucaoDesktop('),html.indexOf('function fsjAcoesPontuaisProprietario('))});
+  await page.evaluate(async()=>{
+   Object.assign(window,{fsjDia:()=> '2026-12-18',fsjOwnerVerified:true,S:{people:[]},fsjTemposExecucoes:[],
+    fsjFrequency:t=>t.frequency,fsjFrequencyLabel:t=>t.frequency,names:()=> 'Pessoa',
+    fsjChamarPeriodos:async b=>({approved:b.action==='aprovados'&&b.tarefa_id==='child'?[
+     {periodo_inicio:'2026-11-29',periodo_fim:'2026-12-05',concluida_em:'2026-11-30T12:00:00Z'},
+     {periodo_inicio:'2026-12-13',periodo_fim:'2026-12-19',concluida_em:'2026-12-16T12:00:00Z'}]:[]}),
+    api:async path=>path.includes('/functions/')?{indisponiveis:[{dia:'2026-12-15',tipo:'leave',motivo:'Folga semanal'}],feriados:[{dia:'2026-12-02',nome:'Teste'}]}:
+     ['07','15'].map(d=>({tipo:'sim',dia_previsto:'2026-12-'+d,criado_em:'2026-12-'+d+'T12:00:00Z'}))
+   });
+   await fsjCalendarioExecucaoDesktop({id:'child',created:'2026-10-31T12:00:00Z',frequency:'semanal',personIds:['p'],status:'Em aberto'},'2026-12',undefined,true);
+  });
+  const cells=page.locator('[data-competencia]');
+  await cells.first().waitFor();
+  assert.equal(await page.locator('[data-competencia=approved]').count(),12);
+  assert.equal(await cells.nth(14).locator('small').textContent(),'APROVADO · FOLGA');
+  assert.equal(await cells.nth(1).locator('small').textContent(),'APROVADO · FERIADO');
+  assert.equal(await cells.nth(6).locator('small').textContent(),'CONCLUÍDA');
+ }finally{await browser.close()}
+});

@@ -17,7 +17,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FSJ</title>
-<meta name="fsj-build" content="20261218-calendario-domingo-01">
+<meta name="fsj-build" content="20261218-acompanhamento-aprovado-01">
 <meta name="theme-color" content="#e2f6fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FSJ">
@@ -813,7 +813,7 @@ async function copiarLinkReserva(){
  try{if(!navigator.clipboard?.writeText)throw Error('Clipboard indisponivel');await navigator.clipboard.writeText(link);status.textContent='Link copiado. Cole na mensagem que desejar enviar.';}
  catch{status.replaceChildren(document.createTextNode('Copie este link: '));const input=document.createElement('input');input.value=link;input.readOnly=true;input.setAttribute('aria-label','Link do Assistente FSJ.VM');status.append(input);input.focus();input.select();}
 }
-const FSJ_BUILD='20261218-calendario-domingo-01';
+const FSJ_BUILD='20261218-acompanhamento-aprovado-01';
 const fsjDataHora=x=>new Date(x).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const fsjAbertoEm=new Date();
 ultimaAtualizacao.textContent='Verificando atualização…';
@@ -2351,6 +2351,7 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
  const freq=fsjFrequency(t);
  const today=fsjDia(new Date()),start=FSJTaskPeriods.date(t.created);
  const periodicNonDaily=!!FSJTaskPeriods.durations[freq];
+ const approvals=periodicNonDaily&&window.FSJPeriodReview?FSJPeriodReview.approvals(fsjChamarPeriodos,t.id):null;
  const periodForMonth=()=>periodicNonDaily?FSJTaskPeriods.bounds(freq,t.created,cursor.getFullYear()+'-'+String(cursor.getMonth()+1).padStart(2,'0')+'-15'):null;
  const period=periodForMonth();
  const firstMandatory=periodicNonDaily?FSJTaskPeriods.firstForFrequency(freq,t.created):'';
@@ -2413,17 +2414,21 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
     return {mark:marks[0].mark,tipo:kinds.size===1?marks[0].tipo:'leave',motivo:[...new Set(marks.map(mark=>mark.motivo))].join(' · ')};
    };
    if(!overlay.isConnected||request!==drawSequence)return;
+   const approvalOn=await approvals;
+   if(!overlay.isConnected||request!==drawSequence)return;
    const competenceDays=validReturns.map(x=>FSJTaskPeriods.date(x.dia_previsto)||FSJTaskPeriods.date(x.criado_em)).filter(Boolean);
    const done=new Set(validReturns.map(x=>periodicNonDaily?FSJTaskPeriods.date(x.criado_em):FSJTaskPeriods.date(x.dia_previsto)||FSJTaskPeriods.date(x.criado_em)).filter(Boolean));
    const cycleDone=new Set(competenceDays.filter(d=>d>=firstMandatory).map(d=>boundsForDay(d)?.cycle).filter(v=>v!==undefined));
    status.textContent=(periodicNonDaily?'Preto: cadastro ou interrupção da tarefa • Verde-escuro: dia da execução • Azul: demais dias do período cumprido • Vermelho: período vencido sem execução • Verde-claro: período em andamento • Cinza: antes do início ou fora do período • Amarelo: feriado • Verde-claro com identificação: folga • Azul-claro: férias':
     'Verde: CONCLUÍDA • Vermelho: NÃO CONCLUÍDA (prazo vencido) • Verde claro: folga • Amarelo: feriado • Azul claro: férias • Cinza: sem vencimento ou futuro')
     +(pessoaId&&!somenteConsulta&&!archived?' • Toque em um dia habilitado para registrar a conclusão como Proprietário.':'');
+   if(periodicNonDaily&&!approvalOn)status.textContent='Aprovações indisponíveis. '+status.textContent;
    if(hiddenMonth&&!periodicNonDaily){status.textContent='Período concluído em '+completion.split('-').reverse().join('/')+'. Sem ocorrência neste mês.';return;}
    for(let day=1;day<=new Date(y,m+1,0).getDate();day++){
     const date=prefix+'-'+String(day).padStart(2,'0');
     const dayPeriod=periodicNonDaily?boundsForDay(date):null;
-    const dayCompleted=!!dayPeriod&&cycleDone.has(dayPeriod.cycle);
+    const approved=approvalOn?.(date);
+    const dayCompleted=!!approved||!!dayPeriod&&cycleDone.has(dayPeriod.cycle);
     const interval=FSJTaskPeriods.state(dayPeriod,date,today,{archived,archivedOn,completed:dayCompleted});
     const eligibleDaily=freq==='diaria'&&!!start&&date>=start&&(!archived||(archivedOn&&date<=archivedOn));
     const actualExecution=done.has(date);const completed=actualExecution;const covered=!!dayPeriod&&dayCompleted&&interval==='done'&&!actualExecution;const registered=periodicNonDaily&&date===start;const interrupted=!!t.interruptedOn&&date===t.interruptedOn;const afterInterruption=!!t.interruptedOn&&date>t.interruptedOn;
@@ -2434,7 +2439,7 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
     const cell=document.createElement('div');
     cell.dataset.competencia=completed?'done':absence?absence.tipo:overdue?'late':interval==='active'?'active':'';
     cell.style.cssText='min-height:58px;border-radius:7px;padding:5px 2px;text-align:center;border:1px solid #ccd5cf;background:'+color+';color:'+(interrupted||registered||completed||overdue?'white':covered?'#185aa0':'#34483b');
-    if(pessoaId&&!somenteConsulta&&!archived&&!t.interruptedOn&&(periodicNonDaily?!!interval&&!dayCompleted:eligibleDaily)&&!completed&&!reason&&date<=today){cell.setAttribute('role','button');cell.tabIndex=0;cell.title='Registrar conclusão de '+date+' como Proprietário';cell.style.cursor='pointer';const complete=async()=>{if(!confirm('Registrar conclusão de '+date.split('-').reverse().join('/')+' para '+(selectedPerson?.nick||selectedPerson?.name||'o executor')+'?'))return;cell.style.pointerEvents='none';status.textContent='Registrando conclusão autenticada…';try{const jwt=localStorage.getItem('fsj_access_token')||'';if(!jwt)throw Error('Sessão do Proprietário indisponível. Entre novamente.');const r=await fetch(ARMAZ_URL+'/functions/v1/fsj-calendario-proprietario',{method:'POST',headers:{'Content-Type':'application/json','apikey':ARMAZ_KEY,'Authorization':'Bearer '+jwt},body:JSON.stringify({tarefa_id:t.id,pessoa_id:pessoaId,dia:date})});const result=await r.json();if(!r.ok)throw Error(result.erro||'Não foi possível concluir');await draw();}catch(err){status.textContent='Falha no registro: '+err.message;cell.style.pointerEvents='';}};cell.onclick=complete;cell.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();complete()}};}
+    if(pessoaId&&!somenteConsulta&&!archived&&!t.interruptedOn&&(periodicNonDaily?!!approvalOn&&!!interval&&!dayCompleted:eligibleDaily)&&!completed&&!reason&&date<=today){cell.setAttribute('role','button');cell.tabIndex=0;cell.title='Registrar conclusão de '+date+' como Proprietário';cell.style.cursor='pointer';const complete=async()=>{if(!confirm('Registrar conclusão de '+date.split('-').reverse().join('/')+' para '+(selectedPerson?.nick||selectedPerson?.name||'o executor')+'?'))return;cell.style.pointerEvents='none';status.textContent='Registrando conclusão autenticada…';try{const jwt=localStorage.getItem('fsj_access_token')||'';if(!jwt)throw Error('Sessão do Proprietário indisponível. Entre novamente.');const r=await fetch(ARMAZ_URL+'/functions/v1/fsj-calendario-proprietario',{method:'POST',headers:{'Content-Type':'application/json','apikey':ARMAZ_KEY,'Authorization':'Bearer '+jwt},body:JSON.stringify({tarefa_id:t.id,pessoa_id:pessoaId,dia:date})});const result=await r.json();if(!r.ok)throw Error(result.erro||'Não foi possível concluir');await draw();}catch(err){status.textContent='Falha no registro: '+err.message;cell.style.pointerEvents='';}};cell.onclick=complete;cell.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();complete()}};}
 
     const n=document.createElement('b');n.textContent=day;const label=document.createElement('small');label.style.cssText='display:block;font-size:9px;overflow-wrap:anywhere';label.textContent=interrupted?'INTERROMPIDA':registered?'CADASTRO':covered?'CUMPRIDA':completed?'CONCLUÍDA'+(reason?' · '+reason:''):reason|| (overdue?'NÃO CONCLUÍDA':interval==='active'?'NO PRAZO':period&&date===period.start?'REGISTRO':'');if(reason)cell.title=date+' — '+reason;cell.append(n,label);
     if(periodicNonDaily&&absence?.mark){
@@ -2443,6 +2448,10 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
       cell.style.background=mark.color;cell.style.color='#17382c';label.textContent=mark.label;
      }else if(!label.textContent.includes(mark.label))label.textContent+=' · '+mark.label;
      cell.title=date+' — '+mark.description;
+    }
+    if(approved&&!registered&&!interrupted){
+     cell.dataset.competencia='approved';
+     FSJPeriodReview.approvedDay(cell,approved,absence?.mark,completed||FSJTaskPeriods.date(approved.concluida_em)===date);
     }
     grid.append(cell);
    }
@@ -3145,7 +3154,7 @@ document.addEventListener('focusout',()=>setTimeout(fsjApplyUpdate,0));
 setInterval(()=>{fsjApplyUpdate();fsjCheckUpdate()},60000);
 
 </script><script src="./calendar-records.js?v=20261105-relatorio-mensal-11"></script><script src="./weekly-off-manager.js?v=20261218-selecao-ativos-01"></script><script src="./supervisor-manager.js?v=20261026-supervisor-coluna-06"></script><script src="./proprietario.js?v=20261029-titular-15"></script>
-<script src="./period-review.js?v=3"></script>
+<script src="./period-review.js?v=4"></script>
 <script src="./task-periods.js?v=20261210-semana-domingo"></script>
 <script src="./celular/paginas-de-tarefas.js?v=20261129-01"></script>
 <script src="./celular/ocorrencias-proprietario.js?v=20261129-paginas-01"></script>

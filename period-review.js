@@ -18,6 +18,23 @@
   }
   return result;
  }
+ async function approvals(request,id){
+  try{
+   const {approved}=await request({action:'aprovados',tarefa_id:id});
+   if(Array.isArray(approved))return day=>approved.find(p=>p.periodo_inicio<=day&&day<=p.periodo_fim);
+  }catch{}
+  return null;
+ }
+ function approvedDay(cell,period,mark,executed){
+  const title=['APROVADO',date(period.periodo_inicio)+' a '+date(period.periodo_fim),mark?.description].filter(Boolean);
+  cell.title=title.join(' · ');
+  cell.setAttribute('aria-label',cell.querySelector('b').textContent+' · '+cell.title);
+  cell.querySelector('small').textContent=['APROVADO',mark?.label].filter(Boolean).join(' · ');
+  if(executed||!mark){
+   cell.style.background=executed?'#167044':'#dbeafe';
+   cell.style.color=executed?'white':'#185aa0';
+  }
+ }
  function display(cell,day,number,state,mark){
   const [color,label,ink]={
    execution:['#167044','CONCLUÍDA','white'],covered:['#dbeafe','CUMPRIDA','#185aa0'],
@@ -123,5 +140,5 @@
    for(const t of tasks)if(codes.has(t.codigo_tarefa))t.codigo_tarefa=codes.get(t.codigo_tarefa);
   }catch{ /* Uma falha de consulta não impede o acesso ao quadro. */ }
  }
- window.FSJPeriodReview={calendar,key,range,original,numbers,marks,display,legend};
+ window.FSJPeriodReview={calendar,key,range,original,numbers,marks,display,legend,approvals,approvedDay};
 })();
