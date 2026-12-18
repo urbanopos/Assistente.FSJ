@@ -611,7 +611,8 @@ test('Links de situação do Desktop Proprietário consultam Tarefas em Execuç�
               task('x','Tar-147','pontual','Arquivado',['carlos']),
               task('n','Tar-148','quinzenal','Pendente',['carlos']),
               task('g','Tar-149','pontual','Pendente',['carlos'],'g'),
-              task('q','Tar-150','pontual','Aguardando gestão',['carlos'])
+              task('q','Tar-150','pontual','Aguardando gestão',['carlos']),
+              task('h','Tar-151','mensal','Aguardando gestão',['carlos'],'g')
             ]
           }
         });
@@ -660,7 +661,7 @@ test('Links de situação do Desktop Proprietário consultam Tarefas em Execuç�
         assert.equal(await page.locator('#tarefasPorSituacao').isVisible(),true);
       }
       // As outras situações usam o mesmo conjunto contado no painel e os filtros do módulo.
-      for(const [label,situation] of [['Ver tarefas em aberto','Em aberto'],['Ver tarefas pendentes','Pendente']]){
+      for(const [label,situation] of [['Ver tarefas em aberto','Em aberto'],['Ver tarefas pendentes','Pendente'],['Ver tarefas com perguntas','Aguardando gestão']]){
         await page.evaluate(()=>navTo('dashboard'));
         const expected=await page.evaluate(s=>fsjTarefasConsultaSituacao(s).map(t=>t.text).sort(),situation);
         const counter=page.getByRole('link',{name:label});
