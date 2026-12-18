@@ -259,6 +259,14 @@ function fsjExibirRespostasGestor(dados){
 }
 
 // FSJ calendário periódico — consulta dos dias; conclusão permanece no fluxo SIM existente.
+async function fsjConsultarAprovacoes(){
+ const response=await fetch(endpoint.replace(/resposta-tarefa$/,'fsj-aprovar-periodos'),{
+  method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({action:'executor',token}),signal:AbortSignal.timeout(10000)
+ });
+ if(!response.ok)throw Error('Aprovações indisponíveis.');
+ return response.json();
+}
 function fsjCalendarioExecutor(info){
  const frequency=String(info?.periodicidade||'').toLowerCase();
  if(!['diaria','semanal','quinzenal','mensal','trimestral','semestral','anual'].includes(frequency))return;
@@ -275,7 +283,19 @@ function fsjCalendarioExecutor(info){
  const createdDay=String(info?.criada_em||info?.created||info?.data_criacao||'').slice(0,10);const periodLabel=document.createElement('p');periodLabel.style.cssText='font-weight:700;margin:6px 0;color:#194d35';periodLabel.hidden=true;
  const dateBR=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''))?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
  const summary=document.createElement('p');summary.className='muted';const available=(history.dias||[]).filter(x=>!unavailable.has(x.dia)&&x.situacao!=='dispensada');const completed=available.filter(x=>x.situacao==='cumprida').length;summary.textContent='Realizados / disponíveis: '+completed+' / '+available.length+' ('+(available.length?(100*completed/available.length).toFixed(1):'0')+'%)';/* Resumo posicionado abaixo do calendário. */
- let [year,month]=recife.split('-').map(Number);month--;let calendarOffs=new Map();let calendarBusy=false;let calendarOwnerJwt='';let period=null;let monthLoaded=false;let requestSequence=0;async function checkCalendarOwner(){const jwt=localStorage.getItem('fsj_access_token');if(!jwt)return;try{const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+jwt},body:JSON.stringify({action:'diagnostic',token})});const result=await r.json();if(r.ok&&result.diagnostico===true){calendarOwnerJwt=jwt;draw();}}catch{}}async function fetchMonth(){const request=++requestSequence;monthLoaded=false;draw();try{const result=await post({action:'calendar',token,mes:year+'-'+String(month+1).padStart(2,'0')});if(request!==requestSequence||!host.isConnected)return;period=result.periodo||null;periodLabel.hidden=daily||!period?.inicio||!period?.fim;if(!periodLabel.hidden)periodLabel.textContent='Período de execução: '+dateBR(period.inicio)+' a '+dateBR(period.fim);monthLoaded=true;byDay.clear();for(const x of result.dias||[])byDay.set(x.dia,x.situacao);calendarOffs=new Map((result.indisponiveis||[]).map(x=>[x.dia,x]));const eligible=[...byDay.keys()].filter(d=>byDay.get(d)!=='registro'&&d<=recife&&(!daily||(!unavailable.has(d)&&!calendarOffs.has(d))));const doneCount=eligible.filter(d=>byDay.get(d)==='cumprida').length;summary.textContent='Realizados / disponíveis: '+doneCount+' / '+eligible.length+' ('+(eligible.length?(100*doneCount/eligible.length).toFixed(1):'0')+'%)';draw();}catch(e){if(request===requestSequence)status.textContent=e.message||'Falha ao consultar calendário';}}
+ let [year,month]=recife.split('-').map(Number);month--;let calendarOffs=new Map();let calendarBusy=false;let calendarOwnerJwt='';let period=null;let monthLoaded=false;let requestSequence=0;async function checkCalendarOwner(){const jwt=localStorage.getItem('fsj_access_token');if(!jwt)return;try{const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+jwt},body:JSON.stringify({action:'diagnostic',token})});const result=await r.json();if(r.ok&&result.diagnostico===true){calendarOwnerJwt=jwt;draw();}}catch{}}async function fetchMonth(){const request=++requestSequence;monthLoaded=false;draw();try{
+ const [result,review]=await Promise.all([
+  post({action:'calendar',token,mes:year+'-'+String(month+1).padStart(2,'0')}),
+  daily||typeof fsjConsultarAprovacoes!=='function'?null:fsjConsultarAprovacoes().catch(()=>null)
+ ]);
+ if(request!==requestSequence||!host.isConnected)return;
+ if(review){
+  info.aprovacoes=review.approved;
+  help.textContent='Toque em um dia do período vigente. Uma confirmação conclui todo o período.';
+  const number=detail.querySelector('.task strong');
+  if(number&&review.codigo)number.textContent=fsjResponseTaskNumber(review.codigo,frequency);
+ }else if(!daily){help.textContent='Não foi possível atualizar as aprovações. Consulte novamente.'}
+ period=result.periodo||null;periodLabel.hidden=daily||!period?.inicio||!period?.fim;if(!periodLabel.hidden)periodLabel.textContent='Período de execução: '+dateBR(period.inicio)+' a '+dateBR(period.fim);monthLoaded=true;byDay.clear();for(const x of result.dias||[])byDay.set(x.dia,x.situacao);calendarOffs=new Map((result.indisponiveis||[]).map(x=>[x.dia,x]));const eligible=[...byDay.keys()].filter(d=>byDay.get(d)!=='registro'&&d<=recife&&(!daily||(!unavailable.has(d)&&!calendarOffs.has(d))));const doneCount=eligible.filter(d=>byDay.get(d)==='cumprida').length;summary.textContent='Realizados / disponíveis: '+doneCount+' / '+eligible.length+' ('+(eligible.length?(100*doneCount/eligible.length).toFixed(1):'0')+'%)';draw();}catch(e){if(request===requestSequence)status.textContent=e.message||'Falha ao consultar calendário';}}
  const bar=document.createElement('div');bar.style.cssText='display:flex;align-items:center;gap:12px;margin:8px 0';
  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px';
  function draw(){
@@ -284,13 +304,22 @@ function fsjCalendarioExecutor(info){
   const title=document.createElement('strong');title.textContent=new Date(year,month,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
   const next=document.createElement('button');next.type='button';next.textContent='→';next.onclick=()=>{const d=new Date(year,month+1,1);year=d.getFullYear();month=d.getMonth();fetchMonth();};
   bar.append(prev,title,next);
-  grid.hidden=!!period?.oculto&&monthLoaded;
+  const prefix=year+'-'+String(month+1).padStart(2,'0');
+  const approvals=daily?[]:info.aprovacoes||[];
+  grid.hidden=!!period?.oculto&&monthLoaded&&!approvals.some(a=>a.periodo_inicio.slice(0,7)<=prefix&&a.periodo_fim.slice(0,7)>=prefix);
   if(grid.hidden){summary.textContent='Sem ocorrência neste mês. A tarefa reaparece na próxima vigência.';return;}
   for(const label of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']){const h=document.createElement('strong');h.textContent=label;h.style.cssText='text-align:center;font-size:12px';grid.append(h);}
   for(let n=0;n<new Date(year,month,1).getDay();n++)grid.append(document.createElement('span'));
   for(let day=1;day<=new Date(year,month+1,0).getDate();day++){
    const date=year+'-'+String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
    const button=document.createElement('button');button.type='button';button.textContent=String(day);
+   if(approvals.some(a=>date>=a.periodo_inicio&&date<=a.periodo_fim)){
+    button.disabled=true;button.dataset.situacao='aprovado';
+    button.style.cssText='min-width:0;height:45px;padding:0;background:#145737;color:white;opacity:1;border:0;border-radius:6px';
+    const mark=document.createElement('small');mark.style.cssText='display:block;font-size:clamp(7px,2vw,10px)';
+    mark.textContent='Aprovado';button.append(mark);button.title=date+' — Aprovado';
+    grid.append(button);continue;
+   }
    const offReason=calendarOffs.get(date);
    const marked=monthLoaded?byDay.get(date):null;
    const state=marked!=='cumprida'&&(offReason||(daily&&unavailable.has(date)))?'dispensada':marked||'sem_registro';
@@ -313,7 +342,12 @@ function fsjCalendarioExecutor(info){
    grid.append(button);
   }
  }
- const legend=document.createElement('p');legend.className='muted';legend.textContent='Verde-escuro: dia da execução. Azul: demais dias do período cumprido (bloqueados). Vermelho: período vencido sem execução. Folgas, feriados e férias seguem o calendário oficial.';host.append(periodLabel,bar,grid,summary,help,legend);draw();detail.after(host);fetchMonth();checkCalendarOwner();document.addEventListener('fsj:owner-mode',()=>{checkCalendarOwner();draw();},{once:true});
+ const legend=document.createElement('p');legend.className='muted';legend.textContent='Verde-escuro: dia da execução. Azul: demais dias do período cumprido (bloqueados). Vermelho: período vencido sem execução. Folgas, feriados e férias seguem o calendário oficial.';host.append(periodLabel,bar,grid,summary,help,legend);draw();detail.after(host);fetchMonth();
+ if(!daily){
+  const refresh=()=>{if(!host.isConnected)document.removeEventListener('visibilitychange',refresh);else if(!document.hidden)fetchMonth()};
+  document.addEventListener('visibilitychange',refresh);
+ }
+ checkCalendarOwner();document.addEventListener('fsj:owner-mode',()=>{checkCalendarOwner();draw();},{once:true});
 }
 async function load(){if(!token){fail('Link inválido. Peça um novo link ao gestor.');return}try{info=await post({action:'detail',token});if(responseParams.get('gestor')==='1'&&responseParams.get('concluida')==='1')info.respondido=true;status.textContent='';const title=document.createElement('div');title.className='task';const taskText=String(info.tarefa||'').trim();const taskCode=String(info.codigo_tarefa||'').trim();const normalized=taskCode?taskText.startsWith(taskCode)?taskText.slice(taskCode.length).replace(/^\s*[-—:]?\s*/,''):taskText:taskText;title.textContent=normalized;if(taskCode){const code=document.createElement('strong');code.textContent=fsjResponseTaskNumber(taskCode,info.periodicidade);title.prepend(code);}detail.replaceChildren();const meta=document.createElement('p');meta.className='muted';const [y,m,d]=info.dia.split('-');meta.textContent='Responsável: '+info.responsavel+' • Data: '+d+'/'+m+'/'+y;detail.append(meta,title);fsjExibirRespostasGestor(info);if(info.progresso_mensal){const progress=document.createElement('p');progress.id='dailyProgress';progress.className='muted';progress.textContent=info.progresso_mensal.rotulo+' • '+info.progresso_mensal.mes;progress.title=FSJDaily.hint(info.progresso_mensal);detail.append(progress);}renderExecution(info.execucao);fsjCalendarioExecutor(info);if(info.respondido && !['diaria','semanal','quinzenal','mensal','trimestral','semestral','anual'].includes(String(info.periodicidade||'').toLowerCase())){done.style.display='block';taskScreen.hidden=true;form.style.display='none';fsjTaskFlowFooter.hidden=true;}else{done.style.display='none';fsjTaskFlowFooter.hidden=!!info.respondido;showResponseStep('detail');if(info.respondido){fsjMostrarCalendarioAposResposta();status.textContent='Ocorrência já respondida. Consulte o calendário mensal da tarefa.';}}}catch(e){fail(e.message||'Não foi possível carregar a tarefa.');if(e.codigo==='dia_de_folga')window.FSJEspelho?.link(status,token);let retry=document.getElementById('fsjRetryTaskDetail');if(!retry){retry=document.createElement('button');retry.id='fsjRetryTaskDetail';retry.type='button';retry.textContent='Tentar carregar novamente';status.after(retry);retry.addEventListener('click',()=>{retry.remove();status.textContent='Carregando tarefa...';load();});}}}
 function executionTime(value){return value?new Date(value).toLocaleString('pt-BR',{timeZone:'America/Recife'}):''}

@@ -1076,3 +1076,13 @@ Verifique com dados fictícios em tests/seletores-proprietario.cjs e tests/autom
 O aviso bege de descanso nos índices de Executor e Supervisor mostra a jornada da pessoa ativa vinculada ao link, inclusive na visualização pelo espelho. A função fsj-index-identidade v4 aceita incluir_jornada e consulta início, saída para almoço, retorno e fim no cadastro. Sem intervalo registrado, informa início e fim. Dados incompletos deixam somente a mensagem de descanso e TV. A informação não altera a autorização, os períodos de bloqueio ou a TV FSJ.
 
 Publicação web com celular/layouts/jornada.js. Testes em tests/aviso-jornada-executor.cjs com dados simulados. Para recuperar, restaure as telas da revisão 836c6cb antes de retornar a função à versão 3. Homologado pelo Proprietário no commit `e9a2883`.
+
+## Aprovação por período no celular — 20261218-aprovar-periodos-01
+
+Na tela Concluídas do Proprietário e em Tarefas em Execução, Concluídas por período, do Gestor, as tarefas periódicas não diárias usam o número da primeira ocorrência vinculada e as datas de início e fim. O sistema percorre ocorrencia_anterior_id, inclusive se a primeira ocorrência estiver arquivada. Não usa a descrição para agrupar tarefas. Considera o dia previsto da conclusão ou, na ausência dele, a data do registro em Recife. Havendo mais de uma confirmação válida para a mesma série e período, exibe a mais recente.
+
+Abra a pendência e toque em qualquer dia destacado no calendário. Confira número e intervalo antes de confirmar. A aprovação registra o responsável pela decisão e a data no histórico do período. Ela retira somente o intervalo aprovado da fila. No calendário do Executor, os dias aprovados ficam bloqueados e marcados como Aprovado. O número dos registros antigos permanece disponível para auditoria. As tarefas diárias e pontuais continuam no fluxo anterior.
+
+A função fsj-aprovar-periodos v1 verifica titularidade ou perfil Gestor ativo e escopo de funcionários. Exige consulta e edição de Tarefas em Execução para o Gestor aprovar. Consulta isolada permite leitura. O Executor consulta suas aprovações pelo vínculo individual. A gravação utiliza o arquivamento de fsj_evolucao_periodica. Nenhuma alteração de esquema é necessária.
+
+Publicação web pelo fluxo habitual. Testar com tests/aprovacao-periodos.cjs e o contrato automático. Referência anterior 2dce604. Para recuperação, reverter a interface antes de desativar a função, preservando os registros. Aguardando validação do Proprietário.

@@ -17,7 +17,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FSJ</title>
-<meta name="fsj-build" content="20261218-selecao-ativos-01">
+<meta name="fsj-build" content="20261218-aprovar-periodos-01">
 <meta name="theme-color" content="#e2f6fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FSJ">
@@ -813,7 +813,7 @@ async function copiarLinkReserva(){
  try{if(!navigator.clipboard?.writeText)throw Error('Clipboard indisponivel');await navigator.clipboard.writeText(link);status.textContent='Link copiado. Cole na mensagem que desejar enviar.';}
  catch{status.replaceChildren(document.createTextNode('Copie este link: '));const input=document.createElement('input');input.value=link;input.readOnly=true;input.setAttribute('aria-label','Link do Assistente FSJ.VM');status.append(input);input.focus();input.select();}
 }
-const FSJ_BUILD='20261218-selecao-ativos-01';
+const FSJ_BUILD='20261218-aprovar-periodos-01';
 const fsjDataHora=x=>new Date(x).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const fsjAbertoEm=new Date();
 ultimaAtualizacao.textContent='Verificando atualização…';
@@ -2068,7 +2068,48 @@ function fsjTarefaElegivelConsulta(t,status,eligible,groups,activeMap){
 function fsjContextoConsultaTarefas(){
  return {eligible:new Set((S.people||[]).filter(fsjPessoaAptaExecucao).map(p=>String(p.id))),groups:new Map((S.groups||[]).map(g=>[String(g.id),g])),activeMap:new Map((typeof fsjTemposExecucoes!=='undefined'&&Array.isArray(fsjTemposExecucoes)?fsjTemposExecucoes:[]).filter(e=>e.estado==='em_andamento'&&e.iniciado_em&&!e.concluido_em).map(e=>[String(e.tarefa_id),e]))};
 }
+let fsjPeriodosPendentes=null,fsjRevisaoConsulta=0;
+function fsjConsultaPeriodosAtiva(){
+ return window.fsjOwnerVerified===true&&!window.fsjExited&&(window.FSJ_PLATFORM?.platform==='celular'||matchMedia('(max-width:700px)').matches);
+}
+function fsjChamarPeriodos(body){
+ return api('/functions/v1/fsj-aprovar-periodos',{method:'POST',body:JSON.stringify(body)});
+}
+function fsjMostrarPendencias(){
+ document.getElementById('kc').textContent=fsjTarefasConsultaSituacao('Concluída').length;
+ if(currentPage==='tarefasPorSituacao'&&window.fsjFiltroResumoSituacao==='Concluída')fsjRenderTarefasPorSituacao();
+}
+async function fsjConsultarPendencias(){
+ const request=++fsjRevisaoConsulta;
+ if(!fsjConsultaPeriodosAtiva()){fsjPeriodosPendentes=null;return}
+ try{
+  const data=await fsjChamarPeriodos({action:'pendentes'});
+  if(request!==fsjRevisaoConsulta||!fsjConsultaPeriodosAtiva())return;
+  if(!Array.isArray(data.items))throw Error();
+  fsjPeriodosPendentes=data.items;
+  fsjMostrarPendencias();
+ }catch{
+  if(request===fsjRevisaoConsulta&&fsjConsultaPeriodosAtiva()){
+   fsjPeriodosPendentes=null;
+   document.getElementById('kc').textContent='—';
+   if(currentPage==='tarefasPorSituacao'&&window.fsjFiltroResumoSituacao==='Concluída')fsjRenderTarefasPorSituacao();
+  }
+ }
+}
+document.addEventListener('fsj:ownership-updated',fsjConsultarPendencias);
 function fsjTarefasConsultaSituacao(status){
+ if(status==='Concluída'&&fsjConsultaPeriodosAtiva()){
+  const normal=fsjTarefasConsultaSemPeriodos(status).filter(t=>!FSJTaskPeriods.durations[fsjFrequency(t)]);
+  const tasks=new Map(S.tasks.map(t=>[t.id,t]));
+  for(const p of fsjPeriodosPendentes||[]){
+   const t=tasks.get(p.task);
+   if(t)normal.push({...t,id:'period:'+FSJPeriodReview.key(p),periodReview:p,code:p.code,status:'Concluída',completedBy:p.executor,completedAt:p.completedAt});
+  }
+  return normal;
+ }
+ return fsjTarefasConsultaSemPeriodos(status);
+}
+function fsjTarefasConsultaSemPeriodos(status){
  const c=fsjContextoConsultaTarefas();return (S.tasks||[]).filter(t=>fsjTarefaElegivelConsulta(t,status,c.eligible,c.groups,c.activeMap));
 }
 function fsjRenderTarefasPorSituacao(){
@@ -2113,6 +2154,7 @@ function fsjRenderTarefasPorSituacao(){
   box.textContent='Consulta indisponível até a confirmação da base e das permissões do Proprietário.';
   return;
  }
+
  if(completed&&!window.FSJOwnerCompleted){
   count.textContent='';
   box.textContent='A lista de concluídas não carregou. Reabra o Assistente FSJ.';
@@ -2134,6 +2176,7 @@ function fsjRenderTarefasPorSituacao(){
   :allTasks.filter(t=>!filter.value||(t.personIds||[]).some(id=>String(id)===filter.value)||(t.groupId&&((S.groups||[]).find(g=>String(g.id)===String(t.groupId))?.members||[]).some(id=>String(id)===filter.value))).sort(fsjCompareTaskPriority);
  count.textContent=completed?selected.length+' tarefa(s) concluída(s)'+(filter.value?' pelo executor selecionado.':' em todos os executores.')
   :selected.length+' tarefa(s) exibida(s) de '+allTasks.length+' nesta situação'+(filter.value?' · Pessoa selecionada':' · Todas as pessoas')+'.';
+ if(completed&&fsjPeriodosPendentes===null)count.textContent='Aguardando consulta dos períodos. '+count.textContent;
  const tipo=mobileOwner?(window.fsjResumoTipoSelecionado||'periodicas'):null;
  const isPeriodic=t=>{const f=typeof fsjFrequency==='function'?fsjFrequency(t):String(t.frequency||'').toLowerCase();return !['pontual','pontuais','unica','única',''].includes(String(f).toLowerCase());};
  const visible=mobileOwner?selected.filter(t=>tipo==='grupo'?!!t.groupId:tipo==='periodicas'?!t.groupId&&isPeriodic(t):!t.groupId&&!isPeriodic(t)):selected;
@@ -2155,8 +2198,17 @@ function fsjRenderTarefasPorSituacao(){
    const label=completeCode+' — '+(t.text||'');
    if(paginate){const name=document.createElement('span');name.textContent=label;button.append(name);}else button.textContent=label;
    const entry=byTask.get(t.id);
-   const meta=entry?'Concluída por '+entry.executorName+(entry.completedAt?' · '+fsjDataHora(entry.completedAt):''):'Responsáveis: '+names(t);
-   button.addEventListener('click',()=>{if(celularVisual&&window.fsjOwnerVerified===true&&isPeriodic(t)){const pessoaSelecionada=document.getElementById('fsjResumoPessoaFiltro')?.value;if(!pessoaSelecionada){window.alert('Selecione primeiro o executor ou supervisor no campo acima das três categorias.');return;}const vinculados=(t.personIds||[]).some(id=>String(id)===String(pessoaSelecionada))||(t.groupId&&((S.groups||[]).find(g=>String(g.id)===String(t.groupId))?.members||[]).some(id=>String(id)===String(pessoaSelecionada)));if(!vinculados){window.alert('A pessoa selecionada não está vinculada a esta tarefa.');return;}fsjCalendarioExecucaoDesktop(t,undefined,pessoaSelecionada);return;}fsjOpenTaskDetails(t.code,t.text,meta,()=>fsjLoadTaskDetails(t.id,{summaryOnly:true}),t.frequency,entry?()=>window.FSJOwnerCompleted.review(entry,{
+   const meta=entry?(t.periodReview?FSJPeriodReview.range(t.periodReview)+' · ':'')+'Concluída por '+entry.executorName+(entry.completedAt?' · '+fsjDataHora(entry.completedAt):''):'Responsáveis: '+names(t);
+   button.addEventListener('click',()=>{
+    if(t.periodReview&&fsjConsultaPeriodosAtiva()){
+     FSJPeriodReview.calendar(t.periodReview,fsjChamarPeriodos,p=>{
+      ++fsjRevisaoConsulta;
+      fsjPeriodosPendentes=(fsjPeriodosPendentes||[]).filter(item=>FSJPeriodReview.key(item)!==FSJPeriodReview.key(p));
+      fsjMostrarPendencias();fsjConsultarPendencias();
+     });
+     return;
+    }
+    if(celularVisual&&window.fsjOwnerVerified===true&&isPeriodic(t)){const pessoaSelecionada=document.getElementById('fsjResumoPessoaFiltro')?.value;if(!pessoaSelecionada){window.alert('Selecione primeiro o executor ou supervisor no campo acima das três categorias.');return;}const vinculados=(t.personIds||[]).some(id=>String(id)===String(pessoaSelecionada))||(t.groupId&&((S.groups||[]).find(g=>String(g.id)===String(t.groupId))?.members||[]).some(id=>String(id)===String(pessoaSelecionada)));if(!vinculados){window.alert('A pessoa selecionada não está vinculada a esta tarefa.');return;}fsjCalendarioExecucaoDesktop(t,undefined,pessoaSelecionada);return;}fsjOpenTaskDetails(t.code,t.text,meta,()=>fsjLoadTaskDetails(t.id,{summaryOnly:true}),t.frequency,entry?()=>window.FSJOwnerCompleted.review(entry,{
     api,refresh:async()=>{await fsjAtualizarRetornos(true);fsjRenderTarefasPorSituacao();},
     authorized:()=>window.fsjOwnerVerified===true&&!window.fsjExited
    }):undefined,entry?'Concluída':t.status);});
@@ -2844,7 +2896,7 @@ function fsjSupervisoresDaTarefa(t){
 }
 function renderListaSupervisao(){if(currentPage==='tarefasEmExecucao'&&(window.FSJ_PLATFORM?.platform==='desktop'||window.fsjOwnerVerified===true))fsjRenderTarefasEmExecucao();const box=document.getElementById('listaSupervisaoConteudo');if(!box)return;const tarefas=S.tasks.filter(t=>t.supervision&&t.status!=='Arquivado').sort(fsjCompareTaskPriority);if(!tarefas.length){box.textContent='Nenhuma tarefa aguardando supervisão.';return;}box.innerHTML='<div class="table"><table><thead><tr><th>Tarefa</th><th>Responsáveis</th><th>Supervisor</th><th>Fase atual</th><th>Providência</th></tr></thead><tbody>'+tarefas.map(t=>'<tr><td>'+fsjTaskName(t)+'</td><td>'+esc(names(t))+'</td><td>'+esc(fsjSupervisoresDaTarefa(t))+'</td><td>'+esc(t.status||'Em aberto')+'</td><td>'+esc(t.status==='Concluída'?'Aguardando arquivamento':t.status==='Entregue'?'Fiscalizar e registrar retorno':t.status==='Em aberto'?'Acompanhar início':'Acompanhar execução')+'</td></tr>').join('')+'</tbody></table></div>';fsjLimparRelatoriosDuplicadosGrupo();}
 
-function render(){renderPersonSelect();if(typeof fsjRenderFolgas==='function')fsjRenderFolgas();rollover();renderPersonRecord();groupChecks.innerHTML=S.people.filter(fsjPessoaAptaExecucao).map(p=>'<label><input class="gm" type="checkbox" value="'+p.id+'"> '+esc(p.nick||p.name)+'</label>').join('');groups.innerHTML=S.groups.filter(g=>g.ativo!==false).map(g=>'<div style="padding:6px"><b>'+esc(g.name)+'</b>: '+esc(g.members.map(i=>person(i).nick||person(i).name).join(', '))+' <button onclick="editGroup(\''+g.id+'\')">Editar</button> <button onclick="delGroup(\''+g.id+'\')">Excluir</button></div>').join('');fsjRenderWhatsAppSelect();atualizarFiltroDemandas();renderDemandas();atualizarFiltroDemandasGrupos();renderDemandasGrupos();renderListaSupervisao();ko.textContent=fsjTarefasConsultaSituacao('Em aberto').length;kc.textContent=fsjTarefasConsultaSituacao('Concluída').length;kp.textContent=fsjTarefasConsultaSituacao('Pendente').length;kq.textContent=fsjTarefasConsultaSituacao('Aguardando gestão').length;renderTargets();dailyMessage();save();fsjRenderIndividualList();fsjRenderEnviosFuncionario();fsjAttachPersonSendButtons();if(typeof fsjSupervisorBadges==='function')fsjSupervisorBadges();if(typeof fsjOwnerBadges==='function')fsjOwnerBadges()}
+function render(){renderPersonSelect();if(typeof fsjRenderFolgas==='function')fsjRenderFolgas();rollover();renderPersonRecord();groupChecks.innerHTML=S.people.filter(fsjPessoaAptaExecucao).map(p=>'<label><input class="gm" type="checkbox" value="'+p.id+'"> '+esc(p.nick||p.name)+'</label>').join('');groups.innerHTML=S.groups.filter(g=>g.ativo!==false).map(g=>'<div style="padding:6px"><b>'+esc(g.name)+'</b>: '+esc(g.members.map(i=>person(i).nick||person(i).name).join(', '))+' <button onclick="editGroup(\''+g.id+'\')">Editar</button> <button onclick="delGroup(\''+g.id+'\')">Excluir</button></div>').join('');fsjRenderWhatsAppSelect();atualizarFiltroDemandas();renderDemandas();atualizarFiltroDemandasGrupos();renderDemandasGrupos();renderListaSupervisao();ko.textContent=fsjTarefasConsultaSituacao('Em aberto').length;kc.textContent=fsjConsultaPeriodosAtiva()&&fsjPeriodosPendentes===null?'—':fsjTarefasConsultaSituacao('Concluída').length;kp.textContent=fsjTarefasConsultaSituacao('Pendente').length;kq.textContent=fsjTarefasConsultaSituacao('Aguardando gestão').length;renderTargets();dailyMessage();save();fsjRenderIndividualList();fsjRenderEnviosFuncionario();fsjAttachPersonSendButtons();if(typeof fsjSupervisorBadges==='function')fsjSupervisorBadges();if(typeof fsjOwnerBadges==='function')fsjOwnerBadges()}
 async function transferirArmazenagem(){try{syncStatus.textContent='Transferindo...';let payload=JSON.parse(localStorage.getItem(K)||'null');if(!validState(payload))throw new Error('Base local inválida');let res=await fetch(ARMAZ_URL+'/rest/v1/importacoes_localstorage',{method:'POST',headers:{'apikey':ARMAZ_KEY,'Authorization':'Bearer '+ARMAZ_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({dispositivo:navigator.userAgent.slice(0,180),payload})});if(!res.ok)throw new Error(await res.text());localStorage.setItem('fsj_armazenagem_transferida_em',new Date().toISOString());syncStatus.textContent='Cópia transferida para Armazenagem em '+new Date().toLocaleString('pt-BR')+'. Dados locais preservados.';alert('Transferência concluída. A cópia local foi preservada.')}catch(e){syncStatus.textContent='Transferência não concluída. Os dados locais permanecem intactos.';alert('Não foi possível transferir: '+e.message)}}
 function syncInfo(){let x=localStorage.getItem('fsj_armazenagem_transferida_em');if(window.syncStatus)syncStatus.textContent=x?'Última transferência deste navegador: '+new Date(x).toLocaleString('pt-BR')+'.':'Este navegador ainda não enviou sua base local para Armazenagem.'}
 function exportData(){const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='FSJ_backup_'+dateKey()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -2941,11 +2993,12 @@ async function fsjAtualizarRetornos(updateView=true){
       return tarefaAtualizada;
     });
     retornosDia=answers;
+    if(fsjConsultaPeriodosAtiva())void fsjConsultarPendencias();
     await FSJDaily.load(null,document.getElementById('demandaFuncionario').value||'',true);
     if(currentPage==='relatorios')await FSJDaily.load(month.value||FSJDaily.month(),'',true);
     if(updateView){
       ko.textContent=fsjTarefasConsultaSituacao('Em aberto').length;
-      kc.textContent=fsjTarefasConsultaSituacao('Concluída').length;
+      kc.textContent=fsjConsultaPeriodosAtiva()&&fsjPeriodosPendentes===null?'—':fsjTarefasConsultaSituacao('Concluída').length;
       kp.textContent=fsjTarefasConsultaSituacao('Pendente').length;
       kq.textContent=fsjTarefasConsultaSituacao('Aguardando gestão').length;
       renderDemandas();renderListaSupervisao();renderDemandasGrupos();if(currentPage==='tarefasEmExecucao')fsjRenderTarefasEmExecucao();if(currentPage==='tarefasPorSituacao')fsjRenderTarefasPorSituacao();if(currentPage==='perguntasGestor')fsjRenderPerguntas();if(currentPage==='relatorios')monthly();
@@ -3076,6 +3129,7 @@ document.addEventListener('focusout',()=>setTimeout(fsjApplyUpdate,0));
 setInterval(()=>{fsjApplyUpdate();fsjCheckUpdate()},60000);
 
 </script><script src="./calendar-records.js?v=20261105-relatorio-mensal-11"></script><script src="./weekly-off-manager.js?v=20261218-selecao-ativos-01"></script><script src="./supervisor-manager.js?v=20261026-supervisor-coluna-06"></script><script src="./proprietario.js?v=20261029-titular-15"></script>
+<script src="./period-review.js?v=1"></script>
 <script src="./task-periods.js?v=20261210-semana-domingo"></script>
 <script src="./celular/paginas-de-tarefas.js?v=20261129-01"></script>
 <script src="./celular/ocorrencias-proprietario.js?v=20261129-paginas-01"></script>

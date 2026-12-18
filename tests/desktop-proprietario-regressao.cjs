@@ -464,20 +464,23 @@ test('Celular Proprietário ajusta as Concluídas à altura e mantém toda a seq
         fsjCompareTaskPriority: () => 0,
         fsjOpenTaskDetails: code => { window.consultada = code; },
         S: {
-          people: [{ id: '1', nick: 'Carlos', name: 'José Carlos' }, { id: '2', name: 'Outra pessoa' }],
+          people: [{ id: '1', nick: 'Carlos', name: 'José Carlos', active:true }, { id: '2', name: 'Outra pessoa', active:true }],
           groups: [],
           tasks: Array.from({ length: 12 }, (_, i) => ({ id: String(i + 1), code: 'Tar-' + (i + 1),
             text: 'Descrição da tarefa fictícia para verificar a leitura de duas linhas no celular',
-            status: 'Concluída', frequency: 'pontual', completedBy: i < 11 ? '1' : '2', completedAt: '2026-11-29T10:00:00Z' }))
+            status: 'Concluída', frequency: 'pontual', personIds:[i<11?'1':'2'], completedBy: i < 11 ? '1' : '2', completedAt: '2026-11-29T10:00:00Z' }))
         }
       });
       document.getElementById('tarefasPorSituacao').classList.remove('hidden');
     });
+    await page.addScriptTag({ path: path.join(root, 'task-periods.js') });
     await page.addScriptTag({ path: path.join(root, 'celular/conclusoes-proprietario.js') });
     await page.addScriptTag({ path: path.join(root, 'celular/paginas-de-tarefas.js') });
     await page.addScriptTag({ path: path.join(root, 'mobile-pages.js') });
     await page.addScriptTag({ content: application.split('\n').find(line => line.startsWith('function fsjTaskClass(')) + '\n' +
-      sourceBetween('function fsjRenderTarefasPorSituacao(){', '/* Consulta celular do Proprietário') });
+      index.split('\n').find(line=>line.startsWith('function fsjPessoaAptaExecucao('))+'\n'+
+      'const ids=t=>t.personIds;\n'+sourceBetween('function fsjTarefaElegivelConsulta(', '/* Consulta celular do Proprietário')+
+      '\nfsjPeriodosPendentes=[];' });
     await page.evaluate(() => window.fsjRenderTarefasPorSituacao());
     await page.locator('#fsjResumoPessoaFiltro').selectOption('1');
     const cards = page.locator('#fsjResumoSituacaoLista article:visible');
