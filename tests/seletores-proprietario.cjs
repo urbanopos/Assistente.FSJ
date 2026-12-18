@@ -49,3 +49,62 @@ test('Seletores do Proprietário no celular',async()=>{
   assert.equal(await page.locator('#fsjPagedSelectBackdrop').count(),1);
  }finally{await browser.close()}
 });
+
+test('Consulta por supervisor, categoria e situação após voltar da edição',async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const platform of ['desktop','celular']){
+   const page=await browser.newPage(platform==='celular'?devices['Pixel 5']:{});
+   await page.setContent('<meta name="viewport" content="width=device-width"><div id="tarefasEmExecucao"><div id="fsjExecucaoLista"></div></div>'+scripts);
+   const block=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+   await page.addScriptTag({content:[
+    block('function fsjRestaurarFiltroExecucao(', 'async function fsjMobileOpenPeriods('),
+    block('function fsjRenderTarefasEmExecucao(', 'async function fsjInterromperTarefaProprietario('),
+    block('function fsjTarefaElegivelConsulta(', 'function fsjContextoConsultaTarefas('),
+    ...['fsjPessoaAptaExecucao','renderListaSupervisao','fsjTarefaPeriodica'].map(name=>html.split('\n').find(line=>line.startsWith('function '+name+'(')))
+   ].join('\n')});
+   const result=await page.evaluate(platform=>{
+    Object.assign(window,{FSJ_PLATFORM:{platform},fsjOwnerVerified:true,currentPage:'tarefasEmExecucao',
+     fsjSupervisorsReady:false,fsjSupervisors:new Map([['a',{pessoa_id:'a',ativo:true,pessoas:['b']}]]),
+     S:{people:['a','b','c'].map(id=>({id,name:id,active:true})),groups:[],tasks:[]},
+     fsjTemposExecucoes:[],ids:t=>t.personIds,fsjTaskClass:()=>'fsj-task-open',names:()=>'',fsjFrequency:()=> 'pontual',fsjFrequencyLabel:()=> 'Pontual'});
+    fsjRenderTarefasEmExecucao();
+    window.fsjSupervisorsReady=true;
+    renderListaSupervisao();
+    const options=Array.from(document.querySelector('#fsjArquivoPessoa').options,o=>o.value);
+    S.tasks=['b','c','b'].map((id,i)=>({id:i,code:'T'+i,personIds:[id],status:i===2?'Em aberto':'Pendente'}));
+    fsjRestaurarFiltroExecucao({pessoa:'supervisor:a',grupo:'',categoria:'pontuais',situacao:'Pendente',pagina:0,filtro:''});
+    return {options,category:document.querySelector('#fsjExecucaoLista').dataset.fsjCategory,
+     codes:Array.from(document.querySelectorAll('.fsj-task-number'),el=>el.textContent.split(' ')[0])};
+   },platform);
+   assert.deepEqual(result,{options:['','a','b','c','supervisor:a'],category:'pontuais',codes:['T0']},platform);
+  }
+ }finally{await browser.close()}
+});
+
+test('Cadastro e responsáveis ocultam inativos sem alterar os registros',async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const platform of ['desktop','celular']){
+   const page=await browser.newPage(platform==='celular'?devices['Pixel 5']:{});
+   await page.setContent('<input id="pid" value="b"><select id="personSelect"></select><div id="targetBox"><select id="taskPersonPicker"></select><div id="taskPeopleChosen"></div></div>'+scripts);
+   await page.addScriptTag({content:html.slice(html.indexOf('function fsjPessoaVisivelNaSelecao('),html.indexOf('function selectPerson(id)'))+
+    html.slice(html.indexOf('function fsjTargetSelectionSync('),html.indexOf('function fsjLimparSelecaoResponsaveis('))});
+   const result=await page.evaluate(platform=>{
+    Object.assign(window,{FSJ_PLATFORM:{platform},fsjOwnerVerified:false,esc:String,
+      S:{people:[{id:'a',name:'Ana',active:false},{id:'b',name:'Ana',active:true}]}});
+    renderPersonSelect();
+    fsjTargetSelectionSync();
+    const values=()=>[...document.querySelectorAll('select')].map(el=>Array.from(el.options,o=>o.value));
+    const before=values();
+    window.fsjOwnerVerified=true;
+    document.dispatchEvent(new Event('fsj:ownership-updated'));
+    const after=values();
+    renderPersonSelect();
+    fsjTargetSelectionSync();
+    return {before,after,updated:values(),value:personSelect.value,count:S.people.length};
+   },platform);
+   assert.deepEqual(result,{before:[['','a','b'],['','a','b']],after:[['','b'],['','b']],updated:[['','b'],['','b']],value:'b',count:2});
+  }
+ }finally{await browser.close()}
+});

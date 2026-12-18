@@ -17,7 +17,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FSJ</title>
-<meta name="fsj-build" content="20261217-seletores-proprietario-02">
+<meta name="fsj-build" content="20261218-selecao-ativos-01">
 <meta name="theme-color" content="#e2f6fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FSJ">
@@ -813,7 +813,7 @@ async function copiarLinkReserva(){
  try{if(!navigator.clipboard?.writeText)throw Error('Clipboard indisponivel');await navigator.clipboard.writeText(link);status.textContent='Link copiado. Cole na mensagem que desejar enviar.';}
  catch{status.replaceChildren(document.createTextNode('Copie este link: '));const input=document.createElement('input');input.value=link;input.readOnly=true;input.setAttribute('aria-label','Link do Assistente FSJ.VM');status.append(input);input.focus();input.select();}
 }
-const FSJ_BUILD='20261217-seletores-proprietario-02';
+const FSJ_BUILD='20261218-selecao-ativos-01';
 const fsjDataHora=x=>new Date(x).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const fsjAbertoEm=new Date();
 ultimaAtualizacao.textContent='Verificando atualização…';
@@ -1424,7 +1424,10 @@ async function fsjExcluirGrupoNaPessoas(){
   status.textContent='Grupo excluído das operações. Tarefas e histórico preservados.';
  }catch(e){status.textContent='Exclusão não realizada: '+e.message;}
 }
-function renderPersonSelect(){const select=document.getElementById('personSelect');select.innerHTML='<option value="">Selecione uma pessoa</option>'+[...S.people].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+(p.numeroUsuario?' — '+esc(p.numeroUsuario):'')+(p.nick&&p.nick!==p.name?' — '+esc(p.nick):'')+(p.active===false?' (inativo)':'')+'</option>').join('');select.value=S.people.some(p=>p.id===pid.value)?pid.value:'';}
+function fsjPessoaVisivelNaSelecao(p){
+ return window.fsjOwnerVerified!==true||(p.active??p.ativo)===true;
+}
+function renderPersonSelect(){const people=S.people.filter(fsjPessoaVisivelNaSelecao);const select=document.getElementById('personSelect');select.innerHTML='<option value="">Selecione uma pessoa</option>'+people.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+(p.numeroUsuario?' — '+esc(p.numeroUsuario):'')+(p.nick&&p.nick!==p.name?' — '+esc(p.nick):'')+(p.active===false?' (inativo)':'')+'</option>').join('');select.value=people.some(p=>p.id===pid.value)?pid.value:'';}
 function selectPerson(id){if(!id){clearPerson();return}if(!S.people.some(p=>p.id===id)){clearPerson();return}editPerson(id);}
 function renderPersonRecord(){if(!document.getElementById('people'))return;people.innerHTML=S.people.length?S.people.filter(p=>p.id===pid.value).map(p=>'<div style="padding:6px;border-bottom:1px solid #eee"><b>'+esc(p.nick||p.name)+'</b> — '+esc(p.numeroUsuario||'Número pendente')+' — '+esc(p.name)+' — '+esc(p.type)+' — '+esc(p.phone||'sem WhatsApp')+(p.vacationStart?' <span class="pill">Férias: '+esc(fsjData(p.vacationStart))+' a '+esc(fsjData(p.vacationEnd))+'</span>':'')+' <span data-owner-person="'+esc(p.id)+'" class="pill"></span> <span data-supervisor-person="'+esc(p.id)+'" class="pill"></span> <span class="pill">'+(p.active===false?'Inativo':p.whatsapp7h===true?'WhatsApp às 7h':'Sem envio automático')+'</span> <button onclick="editPerson(\''+p.id+'\')">Editar</button> <button class="danger" onclick="delPerson(\''+p.id+'\')">Excluir</button></div>').join(''):'<p class="muted">Nenhuma pessoa cadastrada.</p>';if(typeof fsjAttachPersonSendButtons==='function')fsjAttachPersonSendButtons();if(typeof fsjSupervisorBadges==='function')fsjSupervisorBadges();if(typeof fsjOwnerBadges==='function')fsjOwnerBadges();}
 
@@ -1483,7 +1486,7 @@ function fsjTargetSelectionSync(){
  const select=document.getElementById('taskPersonPicker'),chosen=document.getElementById('taskPeopleChosen');if(!select||!chosen)return;
  const checks=[...targetBox.querySelectorAll('.tm')],selected=new Set(checks.filter(x=>x.checked).map(x=>x.value));
  select.replaceChildren(new Option(selected.size?'Adicionar outra pessoa…':'Selecione uma pessoa…',''));
- for(const p of S.people)if(!selected.has(p.id))select.add(new Option(p.nick||p.name,p.id));
+ for(const p of S.people)if(fsjPessoaVisivelNaSelecao(p)&&!selected.has(p.id))select.add(new Option(p.nick||p.name,p.id));
  chosen.replaceChildren();
  for(const input of checks.filter(x=>x.checked)){
   const p=S.people.find(p=>p.id===input.value);if(!p)continue;
@@ -1652,8 +1655,8 @@ function estadoApagamentoHoje(pid,events){
 let consultandoEnvios=false,fsjEnviosSnapshot=null;
 function fsjRenderWhatsAppSelect(){
  const select=document.getElementById('msgTarget'),chosen=select.value;
- select.innerHTML='<option value="">Selecione um funcionário</option>'+[...S.people].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+(p.nick&&p.nick!==p.name?' — '+esc(p.nick):'')+(p.active===false?' (inativo)':'')+'</option>').join('');
- select.value=S.people.some(p=>p.id===chosen)?chosen:'';
+ select.innerHTML='<option value="">Selecione um funcionário</option>'+(window.fsjOwnerVerified===true?S.people.filter(fsjPessoaVisivelNaSelecao):[...S.people]).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+(p.nick&&p.nick!==p.name?' — '+esc(p.nick):'')+(p.active===false?' (inativo)':'')+'</option>').join('');
+ select.value=[...select.options].some(o=>o.value===chosen)?chosen:'';
 }
 function fsjRenderEnviosFuncionario(){
  const box=document.getElementById('enviosHoje'),selected=document.getElementById('msgTarget').value;
@@ -1868,6 +1871,7 @@ async function fsjRenderEmergenciaPessoas(){
    if(people.length)S.people=people;
   }catch(e){select.replaceChildren(new Option('Não foi possível carregar pessoas',''));box.textContent='Falha ao consultar usuários: '+e.message;return;}
  }
+ people=people.filter(fsjPessoaVisivelNaSelecao);
  select.replaceChildren(new Option('Selecione uma pessoa',''),...people.sort((a,b)=>(a.name||'').localeCompare(b.name||'','pt-BR')).map(p=>new Option(p.nick||p.name,p.id)));
  select.value=people.some(p=>p.id===previous)?previous:'';
  box.replaceChildren();
@@ -1941,7 +1945,7 @@ function monthly(){
  const selector=document.getElementById('fsjReportPerson');
  const previous=selector?.value||'';
  if(selector){
-  const people=[...(S.people||[])].sort((a,b)=>String(a.nick||a.name||'').localeCompare(String(b.nick||b.name||''),'pt-BR'));
+  const people=(S.people||[]).filter(fsjPessoaVisivelNaSelecao).sort((a,b)=>String(a.nick||a.name||'').localeCompare(String(b.nick||b.name||''),'pt-BR'));
   selector.replaceChildren(new Option('Todas as pessoas — consolidado',''));
   people.forEach(p=>selector.add(new Option(p.nick||p.name||'Pessoa',String(p.id))));
   selector.value=people.some(p=>String(p.id)===previous)?previous:'';
@@ -1993,7 +1997,7 @@ function monthly(){
   document.getElementById('fsjReportNext')?.addEventListener('click',()=>{fsjReportPage++;monthly();});
   document.getElementById('month')?.addEventListener('change',()=>{fsjReportPage=0;monthly();});
   // Preparar lista de pessoas sem depender de uma alteração de registros.
-  const populate=()=>{const prior=selector.value;selector.replaceChildren(new Option('Todas as pessoas — consolidado',''));(S.people||[]).forEach(p=>selector.add(new Option(p.nick||p.name||'Pessoa',String(p.id))));selector.value=prior;};
+  const populate=()=>{const prior=selector.value;selector.replaceChildren(new Option('Todas as pessoas — consolidado',''));(S.people||[]).filter(fsjPessoaVisivelNaSelecao).forEach(p=>selector.add(new Option(p.nick||p.name||'Pessoa',String(p.id))));selector.value=prior;};
   populate();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
@@ -2231,7 +2235,7 @@ function fsjSelecionarExecutorCalendarioCelular(t){
  const heading=document.createElement('h3');heading.textContent='Selecionar executor — '+(t.code||'Tarefa');
  const select=document.createElement('select');select.style.cssText='width:100%;padding:12px;margin:12px 0';
  const initial=document.createElement('option');initial.value='';initial.textContent='Selecione o responsável';select.append(initial);
- const ids=(t.personIds||[]).map(String);const people=(S.people||[]).filter(p=>ids.includes(String(p.id)));
+ const ids=(t.personIds||[]).map(String);const people=(S.people||[]).filter(p=>fsjPessoaVisivelNaSelecao(p)&&ids.includes(String(p.id)));
  for(const p of people){const option=document.createElement('option');option.value=String(p.id);option.textContent=p.nick||p.name||String(p.id);select.append(option)}
  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:10px;justify-content:flex-end';
  const cancel=document.createElement('button');cancel.textContent='Anterior';cancel.onclick=()=>overlay.remove();
@@ -2398,8 +2402,7 @@ function fsjRestaurarFiltroExecucao(contexto){
  if(pessoa)pessoa.value=contexto.pessoa;
  if(grupo)grupo.value=contexto.grupo;
  if(lista){
-  const desktop=window.FSJ_PLATFORM?.platform==='desktop';
-  if(desktop){
+  if(window.FSJ_PLATFORM?.platform==='desktop'||window.fsjOwnerVerified===true){
    lista.dataset.fsjCategory=contexto.categoria;
    const status=document.getElementById('fsjExecucaoStatus');
    if(status)status.value=contexto.situacao??'Em aberto';
@@ -2839,7 +2842,7 @@ function fsjSupervisoresDaTarefa(t){
  )).map(s=>{const p=S.people.find(p=>String(p.id)===String(s.pessoa_id));return p?(p.nick||p.name):''}).filter(Boolean);
  return [...new Set(nomes)].join(', ')||'Não atribuído';
 }
-function renderListaSupervisao(){if(currentPage==='tarefasEmExecucao'&&window.FSJ_PLATFORM?.platform==='desktop')fsjRenderTarefasEmExecucao();const box=document.getElementById('listaSupervisaoConteudo');if(!box)return;const tarefas=S.tasks.filter(t=>t.supervision&&t.status!=='Arquivado').sort(fsjCompareTaskPriority);if(!tarefas.length){box.textContent='Nenhuma tarefa aguardando supervisão.';return;}box.innerHTML='<div class="table"><table><thead><tr><th>Tarefa</th><th>Responsáveis</th><th>Supervisor</th><th>Fase atual</th><th>Providência</th></tr></thead><tbody>'+tarefas.map(t=>'<tr><td>'+fsjTaskName(t)+'</td><td>'+esc(names(t))+'</td><td>'+esc(fsjSupervisoresDaTarefa(t))+'</td><td>'+esc(t.status||'Em aberto')+'</td><td>'+esc(t.status==='Concluída'?'Aguardando arquivamento':t.status==='Entregue'?'Fiscalizar e registrar retorno':t.status==='Em aberto'?'Acompanhar início':'Acompanhar execução')+'</td></tr>').join('')+'</tbody></table></div>';fsjLimparRelatoriosDuplicadosGrupo();}
+function renderListaSupervisao(){if(currentPage==='tarefasEmExecucao'&&(window.FSJ_PLATFORM?.platform==='desktop'||window.fsjOwnerVerified===true))fsjRenderTarefasEmExecucao();const box=document.getElementById('listaSupervisaoConteudo');if(!box)return;const tarefas=S.tasks.filter(t=>t.supervision&&t.status!=='Arquivado').sort(fsjCompareTaskPriority);if(!tarefas.length){box.textContent='Nenhuma tarefa aguardando supervisão.';return;}box.innerHTML='<div class="table"><table><thead><tr><th>Tarefa</th><th>Responsáveis</th><th>Supervisor</th><th>Fase atual</th><th>Providência</th></tr></thead><tbody>'+tarefas.map(t=>'<tr><td>'+fsjTaskName(t)+'</td><td>'+esc(names(t))+'</td><td>'+esc(fsjSupervisoresDaTarefa(t))+'</td><td>'+esc(t.status||'Em aberto')+'</td><td>'+esc(t.status==='Concluída'?'Aguardando arquivamento':t.status==='Entregue'?'Fiscalizar e registrar retorno':t.status==='Em aberto'?'Acompanhar início':'Acompanhar execução')+'</td></tr>').join('')+'</tbody></table></div>';fsjLimparRelatoriosDuplicadosGrupo();}
 
 function render(){renderPersonSelect();if(typeof fsjRenderFolgas==='function')fsjRenderFolgas();rollover();renderPersonRecord();groupChecks.innerHTML=S.people.filter(fsjPessoaAptaExecucao).map(p=>'<label><input class="gm" type="checkbox" value="'+p.id+'"> '+esc(p.nick||p.name)+'</label>').join('');groups.innerHTML=S.groups.filter(g=>g.ativo!==false).map(g=>'<div style="padding:6px"><b>'+esc(g.name)+'</b>: '+esc(g.members.map(i=>person(i).nick||person(i).name).join(', '))+' <button onclick="editGroup(\''+g.id+'\')">Editar</button> <button onclick="delGroup(\''+g.id+'\')">Excluir</button></div>').join('');fsjRenderWhatsAppSelect();atualizarFiltroDemandas();renderDemandas();atualizarFiltroDemandasGrupos();renderDemandasGrupos();renderListaSupervisao();ko.textContent=fsjTarefasConsultaSituacao('Em aberto').length;kc.textContent=fsjTarefasConsultaSituacao('Concluída').length;kp.textContent=fsjTarefasConsultaSituacao('Pendente').length;kq.textContent=fsjTarefasConsultaSituacao('Aguardando gestão').length;renderTargets();dailyMessage();save();fsjRenderIndividualList();fsjRenderEnviosFuncionario();fsjAttachPersonSendButtons();if(typeof fsjSupervisorBadges==='function')fsjSupervisorBadges();if(typeof fsjOwnerBadges==='function')fsjOwnerBadges()}
 async function transferirArmazenagem(){try{syncStatus.textContent='Transferindo...';let payload=JSON.parse(localStorage.getItem(K)||'null');if(!validState(payload))throw new Error('Base local inválida');let res=await fetch(ARMAZ_URL+'/rest/v1/importacoes_localstorage',{method:'POST',headers:{'apikey':ARMAZ_KEY,'Authorization':'Bearer '+ARMAZ_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({dispositivo:navigator.userAgent.slice(0,180),payload})});if(!res.ok)throw new Error(await res.text());localStorage.setItem('fsj_armazenagem_transferida_em',new Date().toISOString());syncStatus.textContent='Cópia transferida para Armazenagem em '+new Date().toLocaleString('pt-BR')+'. Dados locais preservados.';alert('Transferência concluída. A cópia local foi preservada.')}catch(e){syncStatus.textContent='Transferência não concluída. Os dados locais permanecem intactos.';alert('Não foi possível transferir: '+e.message)}}
@@ -3072,7 +3075,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)fsjCheckUp
 document.addEventListener('focusout',()=>setTimeout(fsjApplyUpdate,0));
 setInterval(()=>{fsjApplyUpdate();fsjCheckUpdate()},60000);
 
-</script><script src="./calendar-records.js?v=20261105-relatorio-mensal-11"></script><script src="./weekly-off-manager.js?v=20261108-perfil-central-04"></script><script src="./supervisor-manager.js?v=20261026-supervisor-coluna-06"></script><script src="./proprietario.js?v=20261029-titular-15"></script>
+</script><script src="./calendar-records.js?v=20261105-relatorio-mensal-11"></script><script src="./weekly-off-manager.js?v=20261218-selecao-ativos-01"></script><script src="./supervisor-manager.js?v=20261026-supervisor-coluna-06"></script><script src="./proprietario.js?v=20261029-titular-15"></script>
 <script src="./task-periods.js?v=20261210-semana-domingo"></script>
 <script src="./celular/paginas-de-tarefas.js?v=20261129-01"></script>
 <script src="./celular/ocorrencias-proprietario.js?v=20261129-paginas-01"></script>
@@ -4036,7 +4039,7 @@ function init(){
   }
   if(mode==='daily')render();
  }
- function populatePeople(){if(!person)return;const previous=person.value;person.replaceChildren(new Option('Todas as pessoas',''));const people=typeof S!=='undefined'?(S.people||[]):[];for(const p of people){const id=p.id||p.pessoa_id;const label=p.name||p.nome;if(id&&label)person.add(new Option(label,String(id)))}if([...person.options].some(o=>o.value===previous))person.value=previous}
+ function populatePeople(){if(!person)return;const previous=person.value;person.replaceChildren(new Option('Todas as pessoas',''));const people=typeof S!=='undefined'?(S.people||[]):[];for(const p of people.filter(fsjPessoaVisivelNaSelecao)){const id=p.id||p.pessoa_id;const label=p.name||p.nome;if(id&&label)person.add(new Option(label,String(id)))}if([...person.options].some(o=>o.value===previous))person.value=previous}
  let renderSequence=0;
  const localDay=value=>{if(!value)return '';const d=new Date(value);if(Number.isNaN(d.getTime()))return String(value).slice(0,10);return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Recife',year:'numeric',month:'2-digit',day:'2-digit'}).format(d)};
  async function render(){
@@ -4816,6 +4819,19 @@ window.addEventListener('resize',()=>{if(overlay&&!mobile())close()});
  window.fsjSelecaoProprietarioAtiva=ownerMobile;
  const personFields=new Set(['personSelect','taskPersonPicker','demandaFuncionario','folgasPessoaSelect',
   'fsjEmergenciaPessoa','fsjReportDailyPerson','fsjReportPerson','fsjResumoPessoaFiltro','msgTarget','fsjArquivoPessoa']);
+ // As listas podem ser montadas antes da confirmação assíncrona da titularidade.
+ document.addEventListener('fsj:ownership-updated',()=>{
+  if(window.fsjOwnerVerified!==true)return;
+  const inactive=new Set((S.people||[]).filter(p=>!fsjPessoaVisivelNaSelecao(p)).map(p=>String(p.id)));
+  for(const id of personFields){
+   const field=document.getElementById(id);
+   if(!field)continue;
+   for(const option of [...field.options]){
+    if(inactive.has(option.value.replace(/^supervisor:/,'')))option.remove();
+   }
+  }
+  window.fsjDemandasSyncMobileSelect?.();
+ });
  function ownerChoices(el,options){
   if(personFields.has(el.id)||el.closest('#fsjEscolherExecutorCalendario')){
    const inactive=new Set((S.people||[]).filter(p=>p.active===false).map(p=>String(p.id)));

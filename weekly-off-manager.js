@@ -107,7 +107,7 @@ function fsjPreencherSeletorFolgas(){
  // A página Pessoas é a referência operacional já funcional.
  // Reutilizar exatamente seus identificadores, sem uma segunda lista paralela.
  const sourceOptions=source?[...source.options].filter(o=>o.value):[];
- const people=Array.isArray(S.people)?S.people.filter(p=>p&&p.id):[];
+ const people=Array.isArray(S.people)?S.people.filter(p=>p&&p.id&&(window.fsjOwnerVerified!==true||fsjPessoaVisivelNaSelecao(p))):[];
  const options=sourceOptions.length
   ?sourceOptions.map(o=>({id:String(o.value),label:o.textContent||o.value}))
   :[...people].sort((a,b)=>String(a.name||a.nick||'').localeCompare(String(b.name||b.nick||''),'pt-BR')).map(p=>({id:String(p.id),label:String(p.name||p.nick||p.id)+(p.active===false?' (inativo)':'')}));

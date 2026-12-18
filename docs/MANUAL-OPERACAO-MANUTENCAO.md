@@ -1064,3 +1064,9 @@ Para futuras edições, adote a versão homologada como base. O quadro é `quadr
 Ao tocar no campo, use as setas para percorrer cinco opções por página. Fechar cancela sem modificar o campo. A lista de pessoas omite inativos. A atualização web segue o fluxo automático ao abrir ou retomar em condição segura. A instalação no aparelho e a homologação pelo Proprietário continuam pendentes. Consulte [Celular operacional](celular-operacional.md) para testes e recuperação.
 
 Na versão 20261217-seletores-proprietario-02, a janela sempre abre na primeira página. As instruções de seleção de pessoa ficam no campo vazio. Reabrir e fechar mantém a escolha anterior, mesmo quando ela está na segunda página. Referência para recuperação desta correção específica em 9d04ff4. Correção homologada pelo Proprietário no commit `6d64412`. Preservar conforme FSJ-HOMOLOGACAO-001.
+
+## Seleção de pessoas do Proprietário — 20261218-selecao-ativos-01
+
+Desktop e celular usam o estado ativo do cadastro para incluir pessoas nas listas, inclusive quando a titularidade é confirmada depois de carregar os dados. As restrições específicas de cada campo continuam valendo. O filtro usa o identificador, preserva homônimos ativos e mantém os registros históricos. O celular conserva a janela paginada. Em Tarefas em Execução, a lista acompanha a chegada das atribuições de supervisão e recupera categoria e situação ao voltar da edição.
+
+Verifique com dados fictícios em tests/seletores-proprietario.cjs e tests/automatic-update-contract.cjs. Atualização web automática, sem mudança de permissões ou banco. Para recuperação, reverter o commit da correção sobre a referência 4ea9d98. Aguardando validação expressa do Proprietário para sincronizar a versão homologada.

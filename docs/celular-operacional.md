@@ -217,3 +217,9 @@ O perfil verificado no celular usa a janela de consulta de demandas também nos 
 Execute `node tests/seletores-proprietario.cjs` com Playwright e Chromium e `node tests/automatic-update-contract.cjs`. Os testes com dados fictícios e emulação de toque não certificam o aparelho. Após a publicação web, conferir no Android do Proprietário o toque em Registrar demanda, o filtro de Tarefas em Execução, as setas, o contador, o cancelamento e a seleção. Aguardar aprovação expressa. Para recuperar, reverter apenas o commit desta entrega e republicar pelo fluxo normal. Referência anterior 136b0c8, cópias de segurança mantidas.
 
 Na versão 20261217-seletores-proprietario-02, a janela sempre abre na primeira página. As instruções de seleção de pessoa ficam no campo vazio. Reabrir e fechar mantém a escolha anterior, mesmo quando ela está na segunda página. Referência para recuperação desta correção específica em 9d04ff4. Correção homologada pelo Proprietário no commit `6d64412`. Preservar conforme FSJ-HOMOLOGACAO-001.
+
+## Seleção de pessoas do Proprietário — 20261218-selecao-ativos-01
+
+Desktop e celular usam o estado ativo do cadastro para incluir pessoas nas listas, inclusive quando a titularidade é confirmada depois de carregar os dados. As restrições específicas de cada campo continuam valendo. O filtro usa o identificador, preserva homônimos ativos e mantém os registros históricos. O celular conserva a janela paginada. Em Tarefas em Execução, a lista acompanha a chegada das atribuições de supervisão e recupera categoria e situação ao voltar da edição.
+
+Verifique com dados fictícios em tests/seletores-proprietario.cjs e tests/automatic-update-contract.cjs. Atualização web automática, sem mudança de permissões ou banco. Para recuperação, reverter o commit da correção sobre a referência 4ea9d98. Aguardando validação expressa do Proprietário para sincronizar a versão homologada.
