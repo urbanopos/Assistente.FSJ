@@ -37,9 +37,17 @@ test('Proprietário aprova um período, preservando a próxima conclusão',async
   assert.match(await cell('05/12').textContent(),/FERIADO/);
   assert.equal(await cell('01/12').evaluate(el=>el.style.backgroundColor),'rgb(219, 234, 254)');
   assert.equal(await cell('05/12').evaluate(el=>el.style.backgroundColor),'rgb(249, 227, 169)');
-  await cell('05/12').tap();
+  assert.equal(await cell('05/12').isEnabled(),false);
+  await page.locator('dialog').getByText('←',{exact:true}).tap();
+  await cell('29/11').tap();
+  await page.locator('dialog').getByText('APROVADA',{exact:true}).first().waitFor();
   assert.equal(await page.locator('#kc').textContent(),'1');
-  assert.equal(await page.evaluate(()=>window.sent.dia),'2026-12-05');
+  assert.equal(await page.evaluate(()=>window.sent.dia),'2026-11-29');
+  assert.equal(await page.locator('dialog').getByText('APROVADA',{exact:true}).first().evaluate(el=>el.parentElement.style.backgroundColor),'rgb(107, 33, 168)');
+  await page.locator('dialog').getByText('→',{exact:true}).tap();
+  await page.locator('dialog').getByText('FERIADO',{exact:true}).waitFor();
+  assert.equal(await page.locator('dialog').getByText('APROVADA',{exact:true}).count(),4);
+  await page.locator('dialog').getByText('Fechar',{exact:true}).tap();
   assert.match(await cards.first().textContent(),/06\/12\/2026 a 12\/12\/2026/);
  }finally{await browser.close()}
 });
@@ -57,20 +65,20 @@ test('Executor vê cada dia aprovado bloqueado, inclusive na virada de mês',asy
    window.fetch=async()=>({ok:true,json:async()=>({approved:[{periodo_inicio:'2026-11-29',periodo_fim:'2026-12-05',concluida_em:'2026-11-30T12:00:00Z'}]})});
   `+s.slice(s.indexOf('async function fsjConsultarAprovacoes('),s.indexOf('\nasync function load()',s.indexOf('function fsjCalendarioExecutor(')))+"\nfsjCalendarioExecutor({periodicidade:'semanal'});"});
   const marked=page.locator('button[data-situacao=aprovado]:disabled');
-  await marked.first().waitFor();assert.equal(await marked.count(),5);
+  await marked.first().waitFor();assert.equal(await marked.count(),3);
   await page.locator('button[title*="FERIADO"]').waitFor();
-  assert.equal(await marked.filter({hasText:'FOLGA'}).count(),1);
+  assert.equal(await marked.filter({hasText:'FOLGA'}).count(),0);
   await page.getByText('←',{exact:true}).click();
   assert.equal(await marked.count(),2);
-  assert.match(await marked.first().innerText(),/Cumprida/);
-  assert.match(await marked.last().innerText(),/Aprovada/);
+  assert.match(await marked.first().innerText(),/APROVADA/);
+  assert.match(await marked.last().innerText(),/APROVADA/);
  }finally{await browser.close()}
 });
 test('Gestor consulta os períodos e só confirma com autorização do serviço',async()=>{
  const browser=await chromium.launch();
  try{
-  for(const edit of [false,true]){
-   const page=await browser.newPage(devices['Pixel 5']);page.setDefaultTimeout(3000);
+  for(const desktop of [false,true])for(const edit of [false,true]){
+   const page=await browser.newPage(desktop?{viewport:{width:1280,height:800}}:devices['Pixel 5']);page.setDefaultTimeout(3000);
    let writes=0;
    await page.route('**/*',route=>{
     const r=route.request();
@@ -79,18 +87,19 @@ test('Gestor consulta os períodos e só confirma com autorização do serviço'
     if(!r.url().includes('/functions/v1/'))return route.abort();
     const action=r.method()==='POST'?r.postDataJSON()?.action:null;
     if(action==='aprovar')writes++;
-    const json=action==='calendario'?{indisponiveis:[{dia:'2026-11-30',tipo:'leave'}],feriados:[]}:action==='aprovar'?{approved:true}:action==='pendentes'?{edit,items:[{root:'r',inicio:'2026-11-29',fim:'2026-12-05',code:'Tar-000152',text:'Exemplo',completion:'c'}]}:r.url().endsWith('identidade')?{perfil:'Gestor',gestor_permissoes:{consulta:['Tarefas em Execução']}}:{registros:[],pessoas:[]};
+    const json=action==='calendario'?{indisponiveis:[{dia:'2026-11-30',tipo:'leave'}],feriados:[]}:action==='aprovar'?{approved:true}:action==='pendentes'?{edit,items:[{root:'r',inicio:'2026-11-29',fim:'2026-12-05',code:'Tar-000152',text:'Exemplo',completion:'c',executor:'p',reference:'2026-11-29',completedAt:'2026-11-29T12:00:00Z'}]}:r.url().endsWith('identidade')?{perfil:'Gestor',gestor_permissoes:{consulta:['Tarefas em Execução']}}:{registros:[],pessoas:[]};
     return route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}});
    });
    page.on('dialog',d=>d.accept());
    await page.goto('https://urbanopos.github.io/Assistente.FSJ/celular/layouts/gestor/index.html?fsj_atualizacao=1#token=teste');
-   await page.getByText('Tarefas em Execução',{exact:true}).first().tap();
-   await page.getByText('Concluídas por período',{exact:true}).first().tap();
-   await page.getByText(/Tar-000152/).first().tap();
-   const day=page.locator('dialog button[title^="30/11"]');
-   assert.match(await day.textContent(),/FOLGA/);
+   await page.getByText('Tarefas em Execução',{exact:true}).first().click();
+   await page.getByText('Concluídas por período',{exact:true}).first().click();
+   await page.getByText(/Tar-000152/).first().click();
+   const off=page.locator('dialog button[title^="30/11"]');
+   assert.match(await off.textContent(),/FOLGA/);assert.equal(await off.isEnabled(),false);
+   const day=page.locator('dialog button[title^="29/11"]');
    assert.equal(await day.isEnabled(),edit);
-   if(edit){await day.tap();await page.locator('dialog').waitFor({state:'detached'})}
+   if(edit){await day.click();await page.locator('dialog').getByText('APROVADA',{exact:true}).first().waitFor()}
    assert.equal(writes,Number(edit));
    await page.close();
   }
@@ -109,7 +118,7 @@ test('Número inicial atravessa várias ocorrências sem renumerar os registros'
  assert.equal(task.codigo_tarefa,'Tar-266');
 });
 
-test('Acompanhamento mostra APROVADA só nas conclusões do intervalo e preserva as demais conclusões',async()=>{
+test('Acompanhamento pinta todo o intervalo aprovado somente em dias de trabalho',async()=>{
  const browser=await chromium.launch();
  try{
   const page=await browser.newPage(devices['Pixel 5']);
@@ -130,11 +139,49 @@ test('Acompanhamento mostra APROVADA só nas conclusões do intervalo e preserva
   });
   const cells=page.locator('[data-competencia]');
   await cells.first().waitFor();
-  assert.equal(await page.locator('[data-competencia=approved]').count(),2);
-  assert.equal(await cells.nth(14).locator('small').textContent(),'APROVADA · FOLGA');
+  assert.equal(await page.locator('[data-competencia=approved]').count(),10);
+  assert.equal(await cells.nth(14).locator('small').textContent(),'FOLGA');
   assert.equal(await cells.nth(1).locator('small').textContent(),'FERIADO');
   assert.equal(await cells.nth(15).locator('small').textContent(),'APROVADA');
-  assert.equal(await cells.nth(16).locator('small').textContent(),'CUMPRIDA');
+  assert.equal(await cells.nth(16).locator('small').textContent(),'APROVADA');
+  assert.equal(await cells.nth(16).evaluate(el=>el.style.backgroundColor),'rgb(107, 33, 168)');
   assert.equal(await cells.nth(6).locator('small').textContent(),'CONCLUÍDA');
+ }finally{await browser.close()}
+});
+
+test('Clique real em CONCLUÍDA no calendário operacional do Proprietário, celular e desktop',async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const desktop of [false,true]){
+   const page=await browser.newPage(desktop?{viewport:{width:1280,height:800}}:devices['Pixel 5']);
+   await page.setContent('<body></body>');
+   const html=read('index.html');
+   for(const path of ['task-periods.js','period-review.js'])await page.addScriptTag({path});
+   await page.addScriptTag({content:html.slice(html.indexOf('async function fsjCalendarioExecucaoDesktop('),html.indexOf('function fsjAcoesPontuaisProprietario('))});
+   await page.evaluate(async desktop=>{
+    const p={root:'root',task:'task',code:'Tar-001',inicio:'2026-12-13',fim:'2026-12-19',reference:'2026-12-16',completedAt:'2026-12-16T12:00:00Z',completion:'proof'};
+    let approved=false;window.writes=0;window.allow=false;
+    Object.assign(window,{fsjDia:()=> '2026-12-18',fsjOwnerVerified:true,S:{people:[{id:'p',name:'Pessoa'}]},FSJ_PLATFORM:{platform:desktop?'desktop':'celular'},fsjFrequency:t=>t.frequency,fsjFrequencyLabel:t=>t.frequency,names:()=> 'Pessoa',
+     confirm:()=>window.allow,
+     fsjChamarPeriodos:async b=>{
+      if(b.action==='pendentes')return {items:approved?[]:[p],edit:true};
+      if(b.action==='aprovados')return {approved:approved?[{periodo_inicio:p.inicio,periodo_fim:p.fim,concluida_em:p.completedAt}]:[]};
+      if(b.action==='aprovar'){window.writes++;approved=true;return {approved:true}}
+     },
+     api:async path=>path.includes('/functions/')?{indisponiveis:[{dia:'2026-12-15',tipo:'leave'},{dia:'2026-12-18',tipo:'vacation'}],feriados:[{dia:'2026-12-17',nome:'Teste'}]}:[{tipo:'sim',dia_previsto:'2026-12-16',criado_em:'2026-12-16T12:00:00Z'}]});
+    await fsjCalendarioExecucaoDesktop({id:'task',created:'2026-10-31T12:00:00Z',frequency:'semanal',personIds:['p'],status:'Em aberto'},'2026-12',desktop?undefined:'p');
+   },desktop);
+   const cell=page.locator('[data-competencia]').nth(15);
+   await cell.getByText('CONCLUÍDA',{exact:true}).waitFor();
+   await cell.click();assert.equal(await page.evaluate(()=>window.writes),0);
+   await page.evaluate(()=>window.allow=true);await cell.click();
+   await cell.getByText('APROVADA',{exact:true}).waitFor();
+   assert.equal(await page.locator('[data-competencia=approved]').count(),4);
+   assert.equal(await page.locator('[data-competencia]').nth(14).locator('small').textContent(),'FOLGA');
+   assert.equal(await page.locator('[data-competencia]').nth(16).locator('small').textContent(),'FERIADO');
+   assert.equal(await page.locator('[data-competencia]').nth(17).locator('small').textContent(),'FÉRIAS');
+   assert.equal(await page.evaluate(()=>window.writes),1);
+   await page.close();
+  }
  }finally{await browser.close()}
 });

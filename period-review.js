@@ -1,10 +1,13 @@
 (()=>{
  'use strict';
+ const supported=f=>['semanal','quinzenal','mensal','trimestral'].includes(String(f||'').toLowerCase());
  const date=d=>d.split('-').reverse().join('/');
+ const executionDay=p=>{const actual=p.completedAt?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Recife'}).format(new Date(p.completedAt)):p.reference;return actual>=p.inicio&&actual<=p.fim?actual:p.reference};
+ const forDay=(items,t,day)=>items.find(p=>(p.task===t.id||p.root===t.id||p.code===(t.originalCode||t.codigo_tarefa))&&p.inicio<=day&&day<=p.fim&&(executionDay(p)===day||p.reference===day));
  const range=p=>date(p.inicio)+' a '+date(p.fim);
  const key=p=>JSON.stringify([p.root,p.inicio,p.fim]);
  const node=(tag,label)=>{const el=document.createElement(tag);el.textContent=label;return el};
- const legend='Preto: cadastro ou interrupção • Verde-escuro: dia da execução • Azul: demais dias do período cumprido • Vermelho: período vencido sem execução • Verde-claro: período em andamento • Cinza: fora do período • Amarelo: feriado • Verde-claro com identificação: folga • Azul-claro: férias';
+ const legend='Preto: cadastro ou interrupção • Verde-escuro: dia da execução • Azul: demais dias do período cumprido • Vermelho: período vencido sem execução • Verde-claro: período em andamento • Cinza: fora do período • Amarelo: feriado • Verde-claro com identificação: folga • Azul-claro: férias • Roxo: período aprovado (dias de trabalho)';
  function marks(data){
   const result=new Map();
   for(const row of data.indisponiveis||[]){
@@ -26,12 +29,29 @@
   return null;
  }
  function approvedDay(cell,period,mark){
-  const title=['APROVADA',date(period.periodo_inicio)+' a '+date(period.periodo_fim),mark?.description].filter(Boolean);
-  cell.title=title.join(' · ');
-  cell.setAttribute('aria-label',cell.querySelector('b').textContent+' · '+cell.title);
-  cell.querySelector('small').textContent=['APROVADA',mark?.label].filter(Boolean).join(' · ');
-  cell.style.background='#167044';
-  cell.style.color='white';
+  const title=mark?mark.description:'APROVADA · '+date(period.periodo_inicio)+' a '+date(period.periodo_fim);
+  cell.title=title;
+  cell.setAttribute('aria-label',cell.querySelector('b').textContent+' · '+title);
+  cell.querySelector('small').textContent=mark?mark.label:'APROVADA';
+  cell.style.background=mark?mark.color:'#6B21A8';
+  cell.style.color=mark?'#17382c':'#FFFFFF';
+  cell.style.cursor='default';
+  cell.removeAttribute('role');cell.removeAttribute('tabindex');cell.onclick=null;cell.onkeydown=null;
+  if('disabled' in cell)cell.disabled=true;
+  return !mark;
+ }
+ async function approve(p,day,submit){
+  if(!submit||!confirm('Confirma a aprovação de '+p.code+' de '+range(p)+'? Somente este período será arquivado.'))return false;
+  const result=await submit({action:'aprovar',root:p.root,inicio:p.inicio,fim:p.fim,completion:p.completion,dia:day});
+  if(result?.approved!==true)throw Error('Aprovação não confirmada');
+  return true;
+ }
+ function bindApproval(cell,p,day,submit,after,onError){
+  if(!p||!submit)return;
+  let busy=false;
+  cell.setAttribute('role','button');cell.tabIndex=0;cell.style.cursor='pointer';
+  const run=async()=>{if(busy)return;busy=true;try{if(await approve(p,day,submit))await after(p);}catch(e){onError?.(e)}finally{busy=false}};
+  cell.onclick=run;cell.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();run()}};
  }
  function display(cell,day,number,state,mark){
   const [color,label,ink]={
@@ -54,7 +74,7 @@
   dialog.style.cssText='width:min(94vw,450px);max-height:90dvh;overflow:auto;box-sizing:border-box;padding:14px;border:none;border-radius:14px;color:#163b29;background:white';
   const close=node('button','Fechar');
   close.onclick=()=>dialog.close();
-  const message=node('p',submit?'Toque em qualquer dia destacado para aprovar o período.':'Consulta do período concluído.');
+  const message=node('p',submit?'Toque em CONCLUÍDA para aprovar o período.':'Consulta do período concluído.');
   message.setAttribute('role','status');
   const nav=node('div',''),prev=node('button','←'),next=node('button','→'),month=node('strong','');
   nav.style.cssText='display:flex;align-items:center;justify-content:space-between;margin:12px 0';
@@ -65,21 +85,20 @@
   keyText.style.cssText='font-size:12px;line-height:1.4;margin:10px 0';
   info.style.cssText='font-size:12px;margin:5px 0';
   dialog.append(close,node('h3',p.code+' — '+p.text),node('strong','Período de execução: '+range(p)),message,nav,grid,info,keyText);
-  const executed=p.completedAt?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Recife'}).format(new Date(p.completedAt)):p.reference;
+  const executed=executionDay(p);let approved=false;
   let sequence=0;
-  let cursor=new Date(p.inicio.slice(0,7)+'-01T12:00:00Z'),busy=false;
+  let cursor=new Date((executed||p.inicio).slice(0,7)+'-01T12:00:00Z'),busy=false;
   dialog.oncancel=e=>{if(busy)e.preventDefault()};
   dialog.onclose=()=>dialog.remove();
-  async function approve(day){
-   if(busy||!submit||!confirm('Aprovar '+p.code+' de '+range(p)+' e arquivar somente este período?'))return;
-   busy=true;close.disabled=true;message.textContent='Registrando aprovação…';
+  async function approveSelected(day){
+   if(busy||approved||!submit)return;
+   busy=true;close.disabled=true;
    try{
-    const result=await submit({action:'aprovar',root:p.root,inicio:p.inicio,fim:p.fim,completion:p.completion,dia:day});
-    if(result?.approved!==true)throw Error();
-   }catch{
-    busy=false;close.disabled=false;message.textContent='Aprovação não confirmada. Feche e atualize a consulta.';return;
-   }
-   dialog.close();refresh(p);
+    if(!await approve(p,day,submit))return;
+    approved=true;message.textContent='Período aprovado. Somente este período foi arquivado.';
+    refresh(p);await draw();
+   }catch{message.textContent='Aprovação não confirmada. Atualize a consulta.'}
+   finally{busy=false;close.disabled=false}
   }
   async function draw(){
    const request=++sequence;
@@ -87,13 +106,17 @@
    prev.disabled=prefix<=p.inicio.slice(0,7);next.disabled=prefix>=p.fim.slice(0,7);
    month.textContent=cursor.toLocaleDateString('pt-BR',{timeZone:'UTC',month:'long',year:'numeric'});
    grid.replaceChildren();
-   let off=new Map();
+   let off=new Map(),calendarReady=false;
    info.textContent='Consultando folgas e feriados…';
    try{
-    const data=await read({action:'calendario',mes:prefix,pessoa:p.executor});
+    const people=(p.responsibles?.length?p.responsibles:[p.executor]).filter(Boolean);
+    if(!people.length)throw Error();
+    const calendars=await Promise.all(people.map(pessoa=>read({action:'calendario',mes:prefix,pessoa})));
     if(request!==sequence||!dialog.open)return;
-    if(!Array.isArray(data?.indisponiveis)||!Array.isArray(data?.feriados))throw Error();
-    off=marks(data);info.textContent='';
+    if(calendars.some(data=>!Array.isArray(data?.indisponiveis)||!Array.isArray(data?.feriados)))throw Error();
+    const all=calendars.map(marks);
+    for(const [day,mark] of all[0])if(all.every(m=>m.has(day)))off.set(day,mark);
+    calendarReady=true;info.textContent='';
    }catch{
     if(request!==sequence||!dialog.open)return;
     info.textContent='Folgas e feriados indisponíveis. Reabra para consultar.';
@@ -103,10 +126,11 @@
    for(let n=1;n<=new Date(Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth()+1,0)).getUTCDate();n++){
     const day=prefix+'-'+String(n).padStart(2,'0'),b=node('button',String(n));
     const inside=day>=p.inicio&&day<=p.fim;
-    b.disabled=!inside||!submit;
+    b.disabled=!inside||!submit||day!==executed||!calendarReady||approved||day===p.created||day===p.interrupted;
     const state=day===p.interrupted?'interrupted':day===p.created?'registered':day===executed?'execution':inside?'covered':'outside';
     display(b,day,n,state,off.get(day));
-    if(inside){b.onclick=()=>approve(day);b.style.cursor=submit?'pointer':'default'}
+    if(approved&&inside&&calendarReady&&state!=='registered'&&state!=='interrupted')approvedDay(b,{periodo_inicio:p.inicio,periodo_fim:p.fim},off.get(day));
+    else if(!b.disabled){b.onclick=()=>approveSelected(day);b.style.cursor='pointer'}
     grid.append(b);
    }
   }
@@ -138,5 +162,5 @@
    for(const t of tasks)if(codes.has(t.codigo_tarefa))t.codigo_tarefa=codes.get(t.codigo_tarefa);
   }catch{ /* Uma falha de consulta não impede o acesso ao quadro. */ }
  }
- window.FSJPeriodReview={calendar,key,range,original,numbers,marks,display,legend,approvals,approvedDay};
+ window.FSJPeriodReview={calendar,key,range,original,numbers,marks,display,legend,approvals,approvedDay,supported,forDay,bindApproval,executionDay};
 })();

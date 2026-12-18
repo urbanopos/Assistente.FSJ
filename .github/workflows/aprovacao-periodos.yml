@@ -1,0 +1,23 @@
+name: Regressão aprovação de períodos FSJ
+on:
+  push:
+    branches: [main, fsj-aprovacao-periodos-20261218]
+    paths: [index.html, period-review.js, responder.html, celular/layouts/gestor/index.html, supabase/functions/fsj-aprovar-periodos/**, tests/aprovacao-periodos*.cjs, .github/workflows/aprovacao-periodos.yml]
+  pull_request:
+    paths: [index.html, period-review.js, responder.html, celular/layouts/gestor/index.html, supabase/functions/fsj-aprovar-periodos/**, tests/aprovacao-periodos*.cjs]
+permissions:
+  contents: read
+jobs:
+  testar-aprovacao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/aprovacao-periodos-servico.cjs tests/periodos-vencimentos.cjs
+      - run: node tests/automatic-update-contract.cjs
+      - run: npm install --no-save --no-package-lock playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/aprovacao-periodos.cjs

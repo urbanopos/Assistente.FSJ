@@ -31,3 +31,11 @@ O teste antigo task-priority-ui.cjs continua com uma fixture desatualizada: exec
 ## Correção do calendário periódico no celular — 12/11/2026
 
 Commit `a420938a7b7aee62dc081b6a13ede7bf1603be92` (GitHub, publicação web sujeita à propagação do Pages). No `responder.html`, o bloqueio visual por estado `readonly/checking` foi retirado somente dos botões de dias do calendário. Permanecem bloqueados dias futuros, indisponíveis, concluídos, visitantes e datas anteriores à tolerância sem autorização do Proprietário. O servidor `resposta-tarefa` continua sendo a autoridade para validar o token, a data e a autorização, recusando duplicidade. A seta de próximo mês agora consulta o mês solicitado antes de exibir as marcações. Nenhuma mudança no Desktop ou na função Supabase foi feita. Teste operacional ainda pendente no link do executor/supervisor; confirmar hoje, ontem, atraso, duplicidade e mês seguinte. O commit anterior permite recuperação via histórico do GitHub.
+
+## 18/12/2026 — Aprovação de períodos concluídos (regra vigente)
+
+Semanal, quinzenal, mensal e trimestral (individual e grupo). No Desktop e Celular, Proprietário e Gestor com autorização expressa de **edição em Tarefas em Execução** podem clicar em CONCLUÍDA e confirmar somente a competência indicada. A consulta do Gestor sem edição permanece somente leitura. Aprovação não se estende à diária, pontual, semestral ou anual.
+
+Dias de trabalho do período aprovado: APROVADA, texto branco sobre fundo roxo #6B21A8. Preservar marcações de folgas, feriados e férias, cadastro e interrupção. Remover exclusivamente o período aprovado das concluídas; manter cadastro, número original, histórico e próximas competências. A competência é arquivada internamente em fsj_evolucao_periodica, com evidência e autor, sem arquivar a tarefa. Esta autorização específica do Gestor difere do arquivamento integral da tarefa, que permanece exclusivo do Proprietário.
+
+Fonte: period-review.js, index.html, celular/layouts/gestor/index.html, responder.html, Edge Function fsj-aprovar-periodos e migração 20261218213927_fsj_aprovar_periodo_confirmado.sql. Recuperação: branch backup/pre-aprovacao-periodos-20261218-991ced0. Testes unitários e transacional (revertido) aprovados; homologação real pendente. Ver manual principal.

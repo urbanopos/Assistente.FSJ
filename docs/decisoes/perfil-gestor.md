@@ -46,3 +46,7 @@ Separar Proprietário de Gestor operacional na identidade, no banco e em todas a
 A concessão deve depender de pessoa ativa e delegação atual do Proprietário, com revogação efetiva, auditoria e bloqueio de autoelevação. Testar cada operação autorizada e cada tentativa técnica proibida, inclusive chamadas diretas às APIs. A validação deve preservar tarefas, contas e rotina das 7h.
 
 Até implantação e testes, continuam valendo as permissões efetivamente existentes. Nenhum usuário real foi promovido por este documento.
+
+## 18/12/2026 — Autorização de aprovação de competência
+
+Para aprovação de períodos semanais, quinzenais, mensais e trimestrais concluídos, exige-se a habilitação vigente de **Consulta e Edição → Tarefas em Execução** no cadastro da pessoa Gestor ativa. A consulta isolada não concede aprovação. A Edge Function confirma o vínculo de identidade e as permissões atuais; a função transacional repete a autorização no banco. A aprovação arquiva internamente somente a competência; não concede arquivamento integral, alteração de histórico, administração técnica ou poder de conceder permissões. Nenhuma habilitação individual foi alterada nesta entrega.

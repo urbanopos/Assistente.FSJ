@@ -17,7 +17,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FSJ</title>
-<meta name="fsj-build" content="20261218-home-desktop-avisos-02">
+<meta name="fsj-build" content="20261218-aprovacao-periodos-01">
 <meta name="theme-color" content="#e2f6fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FSJ">
@@ -822,7 +822,7 @@ async function copiarLinkReserva(){
  try{if(!navigator.clipboard?.writeText)throw Error('Clipboard indisponivel');await navigator.clipboard.writeText(link);status.textContent='Link copiado. Cole na mensagem que desejar enviar.';}
  catch{status.replaceChildren(document.createTextNode('Copie este link: '));const input=document.createElement('input');input.value=link;input.readOnly=true;input.setAttribute('aria-label','Link do Assistente FSJ.VM');status.append(input);input.focus();input.select();}
 }
-const FSJ_BUILD='20261218-home-desktop-avisos-02';
+const FSJ_BUILD='20261218-aprovacao-periodos-01';
 const fsjDataHora=x=>new Date(x).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const fsjAbertoEm=new Date();
 ultimaAtualizacao.textContent='Verificando atualização…';
@@ -2079,7 +2079,7 @@ function fsjContextoConsultaTarefas(){
 }
 let fsjPeriodosPendentes=null,fsjRevisaoConsulta=0;
 function fsjConsultaPeriodosAtiva(){
- return window.fsjOwnerVerified===true&&!window.fsjExited&&(window.FSJ_PLATFORM?.platform==='celular'||matchMedia('(max-width:700px)').matches);
+ return window.fsjOwnerVerified===true&&!window.fsjExited;
 }
 function fsjChamarPeriodos(body){
  return api('/functions/v1/fsj-aprovar-periodos',{method:'POST',body:JSON.stringify(body)});
@@ -2087,6 +2087,7 @@ function fsjChamarPeriodos(body){
 function fsjMostrarPendencias(){
  document.getElementById('kc').textContent=fsjTarefasConsultaSituacao('Concluída').length;
  if(currentPage==='tarefasPorSituacao'&&window.fsjFiltroResumoSituacao==='Concluída')fsjRenderTarefasPorSituacao();
+ if(currentPage==='tarefasEmExecucao'&&document.getElementById('fsjExecucaoStatus')?.value==='Concluída')fsjRenderTarefasEmExecucao();
 }
 async function fsjConsultarPendencias(){
  const request=++fsjRevisaoConsulta;
@@ -2108,7 +2109,7 @@ async function fsjConsultarPendencias(){
 document.addEventListener('fsj:ownership-updated',fsjConsultarPendencias);
 function fsjTarefasConsultaSituacao(status){
  if(status==='Concluída'&&fsjConsultaPeriodosAtiva()){
-  const normal=fsjTarefasConsultaSemPeriodos(status).filter(t=>!FSJTaskPeriods.durations[fsjFrequency(t)]);
+  const normal=fsjTarefasConsultaSemPeriodos(status).filter(t=>!window.FSJPeriodReview?.supported(fsjFrequency(t)));
   const tasks=new Map(S.tasks.map(t=>[t.id,t]));
   for(const p of fsjPeriodosPendentes||[]){
    const t=tasks.get(p.task);
@@ -2360,7 +2361,7 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
  const freq=fsjFrequency(t);
  const today=fsjDia(new Date()),start=FSJTaskPeriods.date(t.created);
  const periodicNonDaily=!!FSJTaskPeriods.durations[freq];
- const approvals=periodicNonDaily&&window.FSJPeriodReview?FSJPeriodReview.approvals(fsjChamarPeriodos,t.id):null;
+ const approvalEligible=window.FSJPeriodReview?.supported(freq);
  const periodForMonth=()=>periodicNonDaily?FSJTaskPeriods.bounds(freq,t.created,cursor.getFullYear()+'-'+String(cursor.getMonth()+1).padStart(2,'0')+'-15'):null;
  const period=periodForMonth();
  const firstMandatory=periodicNonDaily?FSJTaskPeriods.firstForFrequency(freq,t.created):'';
@@ -2423,7 +2424,10 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
     return {mark:marks[0].mark,tipo:kinds.size===1?marks[0].tipo:'leave',motivo:[...new Set(marks.map(mark=>mark.motivo))].join(' · ')};
    };
    if(!overlay.isConnected||request!==drawSequence)return;
-   const approvalOn=await approvals;
+   const [approvalOn,pending]=await Promise.all([
+     approvalEligible?FSJPeriodReview.approvals(fsjChamarPeriodos,t.id):null,
+     approvalEligible&&!somenteConsulta&&!archived?fsjChamarPeriodos({action:'pendentes'}).catch(()=>null):null
+    ]);
    if(!overlay.isConnected||request!==drawSequence)return;
    const competenceDays=validReturns.map(x=>FSJTaskPeriods.date(x.dia_previsto)||FSJTaskPeriods.date(x.criado_em)).filter(Boolean);
    const done=new Set(validReturns.map(x=>periodicNonDaily?FSJTaskPeriods.date(x.criado_em):FSJTaskPeriods.date(x.dia_previsto)||FSJTaskPeriods.date(x.criado_em)).filter(Boolean));
@@ -2431,7 +2435,7 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
    status.textContent=(periodicNonDaily?'Preto: cadastro ou interrupção da tarefa • Verde-escuro: dia da execução • Azul: demais dias do período cumprido • Vermelho: período vencido sem execução • Verde-claro: período em andamento • Cinza: antes do início ou fora do período • Amarelo: feriado • Verde-claro com identificação: folga • Azul-claro: férias':
     'Verde: CONCLUÍDA • Vermelho: NÃO CONCLUÍDA (prazo vencido) • Verde claro: folga • Amarelo: feriado • Azul claro: férias • Cinza: sem vencimento ou futuro')
     +(pessoaId&&!somenteConsulta&&!archived?' • Toque em um dia habilitado para registrar a conclusão como Proprietário.':'');
-   if(periodicNonDaily&&!approvalOn)status.textContent='Aprovações indisponíveis. '+status.textContent;
+   if(approvalEligible)status.textContent+=(approvalOn?' • Roxo: APROVADA (dias de trabalho).':' • Aprovações indisponíveis.');
    if(hiddenMonth&&!periodicNonDaily){status.textContent='Período concluído em '+completion.split('-').reverse().join('/')+'. Sem ocorrência neste mês.';return;}
    for(let day=1;day<=new Date(y,m+1,0).getDate();day++){
     const date=prefix+'-'+String(day).padStart(2,'0');
@@ -2448,7 +2452,7 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
     const cell=document.createElement('div');
     cell.dataset.competencia=completed?'done':absence?absence.tipo:overdue?'late':interval==='active'?'active':'';
     cell.style.cssText='min-height:58px;border-radius:7px;padding:5px 2px;text-align:center;border:1px solid #ccd5cf;background:'+color+';color:'+(interrupted||registered||completed||overdue?'white':covered?'#185aa0':'#34483b');
-    if(pessoaId&&!somenteConsulta&&!archived&&!t.interruptedOn&&(periodicNonDaily?!!approvalOn&&!!interval&&!dayCompleted:eligibleDaily)&&!completed&&!reason&&date<=today){cell.setAttribute('role','button');cell.tabIndex=0;cell.title='Registrar conclusão de '+date+' como Proprietário';cell.style.cursor='pointer';const complete=async()=>{if(!confirm('Registrar conclusão de '+date.split('-').reverse().join('/')+' para '+(selectedPerson?.nick||selectedPerson?.name||'o executor')+'?'))return;cell.style.pointerEvents='none';status.textContent='Registrando conclusão autenticada…';try{const jwt=localStorage.getItem('fsj_access_token')||'';if(!jwt)throw Error('Sessão do Proprietário indisponível. Entre novamente.');const r=await fetch(ARMAZ_URL+'/functions/v1/fsj-calendario-proprietario',{method:'POST',headers:{'Content-Type':'application/json','apikey':ARMAZ_KEY,'Authorization':'Bearer '+jwt},body:JSON.stringify({tarefa_id:t.id,pessoa_id:pessoaId,dia:date})});const result=await r.json();if(!r.ok)throw Error(result.erro||'Não foi possível concluir');await draw();}catch(err){status.textContent='Falha no registro: '+err.message;cell.style.pointerEvents='';}};cell.onclick=complete;cell.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();complete()}};}
+    if(pessoaId&&!somenteConsulta&&!archived&&!t.interruptedOn&&(periodicNonDaily?(!approvalEligible||!!approvalOn)&&!!interval&&!dayCompleted:eligibleDaily)&&!approved&&!completed&&!reason&&date<=today){cell.setAttribute('role','button');cell.tabIndex=0;cell.title='Registrar conclusão de '+date+' como Proprietário';cell.style.cursor='pointer';const complete=async()=>{if(!confirm('Registrar conclusão de '+date.split('-').reverse().join('/')+' para '+(selectedPerson?.nick||selectedPerson?.name||'o executor')+'?'))return;cell.style.pointerEvents='none';status.textContent='Registrando conclusão autenticada…';try{const jwt=localStorage.getItem('fsj_access_token')||'';if(!jwt)throw Error('Sessão do Proprietário indisponível. Entre novamente.');const r=await fetch(ARMAZ_URL+'/functions/v1/fsj-calendario-proprietario',{method:'POST',headers:{'Content-Type':'application/json','apikey':ARMAZ_KEY,'Authorization':'Bearer '+jwt},body:JSON.stringify({tarefa_id:t.id,pessoa_id:pessoaId,dia:date})});const result=await r.json();if(!r.ok)throw Error(result.erro||'Não foi possível concluir');await draw();if(typeof fsjConsultarPendencias==='function')void fsjConsultarPendencias();}catch(err){status.textContent='Falha no registro: '+err.message;cell.style.pointerEvents='';}};cell.onclick=complete;cell.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();complete()}};}
 
     const n=document.createElement('b');n.textContent=day;const label=document.createElement('small');label.style.cssText='display:block;font-size:9px;overflow-wrap:anywhere';label.textContent=interrupted?'INTERROMPIDA':registered?'CADASTRO':covered?'CUMPRIDA':completed?'CONCLUÍDA'+(reason?' · '+reason:''):reason|| (overdue?'NÃO CONCLUÍDA':interval==='active'?'NO PRAZO':period&&date===period.start?'REGISTRO':'');if(reason)cell.title=date+' — '+reason;cell.append(n,label);
     if(periodicNonDaily&&absence?.mark){
@@ -2458,10 +2462,23 @@ async function fsjCalendarioExecucaoDesktop(t,mesInicial,pessoaId,somenteConsult
      }else if(!label.textContent.includes(mark.label))label.textContent+=' · '+mark.label;
      cell.title=date+' — '+mark.description;
     }
-    if(approved&&!registered&&!interrupted&&(completed||FSJTaskPeriods.date(approved.concluida_em)===date)){
-     cell.dataset.competencia='approved';
-     FSJPeriodReview.approvedDay(cell,approved,absence?.mark);
-    }
+    if(approved&&absences.length&&!registered&&!interrupted&&!afterInterruption){
+      const mark=absence?.mark||(absence?.tipo?{label:({holiday:'FERIADO',vacation:'FÉRIAS',leave:'FOLGA'})[absence.tipo]||'FOLGA',color:({holiday:'#f9e3a9',vacation:'#c9dcfa',leave:'#bde7c9'})[absence.tipo]||'#bde7c9',description:reason}:null);
+      const working=FSJPeriodReview.approvedDay(cell,approved,mark);
+      cell.dataset.competencia=working?'approved':absence?.tipo||'dispensada';
+     }else if(absences.length&&approvalEligible&&approvalOn&&pending?.edit===true&&Array.isArray(pending.items)&&!registered&&!interrupted&&!afterInterruption){
+      const item=FSJPeriodReview.forDay(pending.items,t,date);
+      if(item){
+       label.textContent='CONCLUÍDA'+(absence?.mark?' · '+absence.mark.label:'');
+       if(!absence){cell.style.background='#167044';cell.style.color='white'}
+       FSJPeriodReview.bindApproval(cell,item,date,fsjChamarPeriodos,async p=>{
+        if(typeof fsjPeriodosPendentes!=='undefined')fsjPeriodosPendentes=(fsjPeriodosPendentes||[]).filter(x=>FSJPeriodReview.key(x)!==FSJPeriodReview.key(p));
+        if(typeof fsjMostrarPendencias==='function')fsjMostrarPendencias();
+        await draw();
+        if(typeof fsjConsultarPendencias==='function')void fsjConsultarPendencias();
+       },err=>alert(err.message||'Aprovação não confirmada. Atualize a consulta.'));
+      }
+     }
     grid.append(cell);
    }
   }catch(err){status.textContent='Não foi possível consultar os registros: '+err.message;}
@@ -2675,10 +2692,12 @@ function fsjRenderTarefasEmExecucao(){
  const activeMap=new Map(active.map(e=>[String(e.tarefa_id),e]));
  const executionRank=t=>{const archived=['Arquivado','Arquivada'].includes(t.centralStatus)||['Arquivado','Arquivada'].includes(t.status);const cls=fsjTaskClass(t.priority||t.prioridade,archived?'Arquivado':t.status,activeMap.has(String(t.id)));return cls.includes('fsj-urgent')?0:cls.includes('fsj-priority')?1:cls==='fsj-task-running'?2:cls==='fsj-task-open'?3:cls==='fsj-task-pending'?4:5;};
  const eligibleExecution=new Set(people.filter(fsjPessoaAptaExecucao).map(p=>String(p.id)));
- const tasks=(S.tasks||[]).filter(t=>{
+ const completedFilter=!busca&&document.getElementById('fsjExecucaoStatus')?.value==='Concluída'&&typeof fsjTarefasConsultaSituacao==='function'&&window.FSJPeriodReview;
+ const source=completedFilter?fsjTarefasConsultaSituacao('Concluída').map(t=>t.periodReview?{...t,id:t.periodReview.task}:t):(S.tasks||[]);
+ const tasks=source.filter(t=>{
   if(busca)return Boolean(numeroProcurado)&&normalizarNumero(t.originalCode||t.code)===numeroProcurado&&(document.getElementById('fsjExecucaoStatus')?.value==='Interrompida'||!t.interruptedOn);
   const statusFiltro=document.getElementById('fsjExecucaoStatus')?.value??'Em aberto';
-  if(!fsjTarefaElegivelConsulta(t,statusFiltro,eligibleExecution,groupsById,activeMap))return false;
+  if(!t.periodReview&&!fsjTarefaElegivelConsulta(t,statusFiltro,eligibleExecution,groupsById,activeMap))return false;
   if(category&&taskCategory(t)!==category)return false;
   const groupId=String(t.groupId||'');
   const groupMembers=groupsById.get(groupId)?.members||[];
@@ -2696,7 +2715,7 @@ function fsjRenderTarefasEmExecucao(){
   if(gsel?.value&&groupId!==gsel.value)return false;
   return true;
  }).sort((a,b)=>desktopOwner?(executionRank(a)-executionRank(b)||String(b.code||'').localeCompare(String(a.code||''),'pt-BR',{numeric:true})):String(a.code||'').localeCompare(String(b.code||''),'pt-BR',{numeric:true}));
- if(!tasks.length){box.dataset.fsjPageIndex='0';box.textContent=busca?'Nenhuma tarefa encontrada para esse número.':'Nenhuma tarefa encontrada para os filtros selecionados.';const pager=document.getElementById('fsjExecucaoPaginador');if(pager){pager.replaceChildren();pager.hidden=true;}return;}
+ if(!tasks.length){box.dataset.fsjPageIndex='0';box.textContent=completedFilter&&typeof fsjPeriodosPendentes!=='undefined'&&fsjPeriodosPendentes===null?'Consultando períodos concluídos…':busca?'Nenhuma tarefa encontrada para esse número.':'Nenhuma tarefa encontrada para os filtros selecionados.';const pager=document.getElementById('fsjExecucaoPaginador');if(pager){pager.replaceChildren();pager.hidden=true;}return;}
  const sections=category
   ? [[categories.find(([value])=>value===category)[1],tasks]]
   : [['Tarefas individuais',tasks.filter(t=>!t.groupId)],['Tarefas de grupo',tasks.filter(t=>!!t.groupId)]];
@@ -2705,7 +2724,7 @@ function fsjRenderTarefasEmExecucao(){
   for(const t of items){
    const archived=['Arquivado','Arquivada'].includes(t.centralStatus)||['Arquivado','Arquivada'].includes(t.status),e=activeMap.get(String(t.id));
    const article=document.createElement('article');article.style.cssText='border:1px solid #cbded6;border-radius:9px;padding:12px;margin:10px 0';
-   const task=document.createElement('button');task.type='button';task.className='fsj-task-number';task.classList.add(...fsjTaskClass(t.priority||t.prioridade,archived?'Arquivado':t.status,Boolean(e)).split(' '));task.textContent=(t.originalCode||t.code||'Tarefa')+(fsjFrequency(t)==='pontual'?' P':' '+({diaria:'D',semanal:'S',quinzenal:'Q',mensal:'M',trimestral:'T',semestral:'E',anual:'A'}[fsjFrequency(t)]||''))+' — '+(t.text||'Sem descrição')+' — '+fsjFrequencyLabel(t);task.addEventListener('click',()=>{if(fsjFrequency(t)!=='pontual'){const p=psel.value;
+   const task=document.createElement('button');task.type='button';task.className='fsj-task-number';task.classList.add(...fsjTaskClass(t.priority||t.prioridade,archived?'Arquivado':t.status,Boolean(e)).split(' '));task.textContent=(t.originalCode||t.code||'Tarefa')+(fsjFrequency(t)==='pontual'?' P':' '+({diaria:'D',semanal:'S',quinzenal:'Q',mensal:'M',trimestral:'T',semestral:'E',anual:'A'}[fsjFrequency(t)]||''))+' — '+(t.text||'Sem descrição')+' — '+fsjFrequencyLabel(t);task.addEventListener('click',()=>{if(t.periodReview){FSJPeriodReview.calendar(t.periodReview,fsjChamarPeriodos,p=>{fsjPeriodosPendentes=(fsjPeriodosPendentes||[]).filter(x=>FSJPeriodReview.key(x)!==FSJPeriodReview.key(p));fsjMostrarPendencias();fsjConsultarPendencias();});return;}if(fsjFrequency(t)!=='pontual'){const p=psel.value;
     const member=(t.personIds||[]).some(id=>String(id)===p)||(t.groupId&&(groupsById.get(String(t.groupId))?.members||[]).some(id=>String(id)===p));
     if(p&&member)fsjCalendarioExecucaoDesktop(t,undefined,p);
     else if(window.matchMedia('(max-width:700px)').matches)fsjSelecionarExecutorCalendarioCelular(t);
@@ -2718,11 +2737,11 @@ function fsjRenderTarefasEmExecucao(){
    }
    if(archived&&!desktopOwner){const tag=document.createElement('strong');tag.textContent=' ARQUIVADA';tag.style.cssText='color:#b91c1c;margin-left:10px';article.append(tag);}
    const group=(S.groups||[]).find(g=>String(g.id)===String(t.groupId));
-   const fields=[['Tipo',t.groupId?'Grupo'+(group?' — '+group.name:''):'Individual'],['Responsável',names(t)],['Registro',t.created?fsjDataHora(t.created):'Data/hora não disponível'],['Periodicidade',t.frequency||'pontual'],['Situação',archived?'Arquivada':(e?'Em execução':t.status||'Em aberto')]];
+   const fields=[...(t.periodReview?[['Período',FSJPeriodReview.range(t.periodReview)]]:[]),['Tipo',t.groupId?'Grupo'+(group?' — '+group.name:''):'Individual'],['Responsável',names(t)],['Registro',t.created?fsjDataHora(t.created):'Data/hora não disponível'],['Periodicidade',t.frequency||'pontual'],['Situação',archived?'Arquivada':(e?'Em execução':t.status||'Em aberto')]];
    if(t.interruptedOn)fields.push(['Interrompida em',t.interruptedOn.split('-').reverse().join('/')]);if(e)fields.push(['Início',fsjDataHora(e.iniciado_em)]);
    if(t.lastEditAt){fields.push(['Última edição',fsjDataHora(t.lastEditAt)],['Editado por',t.lastEditBy||'—']);}
    for(const [key,value] of fields){const p=document.createElement('p');p.style.margin='6px 0';const strong=document.createElement('strong');strong.textContent=key+': ';p.append(strong,document.createTextNode(String(value||'—')));article.append(p);}
-   if(!archived){const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';const edit=document.createElement('button');edit.type='button';edit.textContent='Editar';edit.addEventListener('click',()=>editTask(t.id));const archive=document.createElement('button');archive.type='button';archive.textContent='Arquivar';archive.style.cssText='background:#a43b1a;color:white';archive.addEventListener('click',()=>fsjArquivarTarefaProprietario(t));actions.append(edit,archive);if(fsjFrequency(t)!=='pontual'&&!t.interruptedOn){const stop=document.createElement('button');stop.type='button';stop.textContent='Interromper';stop.style.cssText='background:#111;color:white';stop.addEventListener('click',()=>fsjInterromperTarefaProprietario(t));actions.append(stop);}article.append(actions);}
+   if(!archived&&!t.periodReview){const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';const edit=document.createElement('button');edit.type='button';edit.textContent='Editar';edit.addEventListener('click',()=>editTask(t.id));const archive=document.createElement('button');archive.type='button';archive.textContent='Arquivar';archive.style.cssText='background:#a43b1a;color:white';archive.addEventListener('click',()=>fsjArquivarTarefaProprietario(t));actions.append(edit,archive);if(fsjFrequency(t)!=='pontual'&&!t.interruptedOn){const stop=document.createElement('button');stop.type='button';stop.textContent='Interromper';stop.style.cssText='background:#111;color:white';stop.addEventListener('click',()=>fsjInterromperTarefaProprietario(t));actions.append(stop);}article.append(actions);}
    section.append(article);
   }
   box.append(section);
@@ -3163,7 +3182,7 @@ document.addEventListener('focusout',()=>setTimeout(fsjApplyUpdate,0));
 setInterval(()=>{fsjApplyUpdate();fsjCheckUpdate()},60000);
 
 </script><script src="./calendar-records.js?v=20261105-relatorio-mensal-11"></script><script src="./weekly-off-manager.js?v=20261218-selecao-ativos-01"></script><script src="./supervisor-manager.js?v=20261026-supervisor-coluna-06"></script><script src="./proprietario.js?v=20261029-titular-15"></script>
-<script src="./period-review.js?v=5"></script>
+<script src="./period-review.js?v=20261218-01"></script>
 <script src="./task-periods.js?v=20261210-semana-domingo"></script>
 <script src="./celular/paginas-de-tarefas.js?v=20261129-01"></script>
 <script src="./celular/ocorrencias-proprietario.js?v=20261129-paginas-01"></script>
