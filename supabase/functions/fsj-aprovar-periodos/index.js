@@ -97,11 +97,14 @@ Deno.serve(async req=>{
    if(typeof mes!=='string'||!/^20[0-9]{2}-(0[1-9]|1[012])$/.test(mes)||
       typeof pessoa!=='string'||!pessoa||user.manager&&!staff.has(pessoa))return denied();
    const inicio=mes+'-01',fim=new Date(Date.UTC(+mes.slice(0,4),+mes.slice(5),0)).toISOString().slice(0,10);
-   const [off,feriados]=await Promise.all([
+   const [off,feriados,personal]=await Promise.all([
     db('rpc/fsj_dias_dispensa_tarefa','POST',{p_pessoa:pessoa,p_inicio:inicio,p_fim:fim}),
-    db('feriados_fsj?select=dia,nome&dia=gte.'+inicio+'&dia=lte.'+fim)
+    db('feriados_fsj?select=dia,nome&dia=gte.'+inicio+'&dia=lte.'+fim),
+    db('pessoas?select=folgas_datas,folgas_motivos&id=eq.'+enc(pessoa))
    ]);
-   return reply({indisponiveis:off.map(({dia,tipo,motivo})=>({dia,tipo,motivo})),feriados});
+   if(personal.length!==1)return denied();
+   const dates=(personal[0].folgas_datas||[]).filter(d=>d>=inicio&&d<=fim);
+   return reply({indisponiveis:off.map(({dia,tipo,motivo})=>({dia,tipo,motivo})),feriados,folgas_datas:dates,folgas_motivos:Object.fromEntries(dates.map(d=>[d,personal[0].folgas_motivos?.[d]||'']))});
   }
   if(action==='numeros'||action==='numeros-quadro'){
    if(user.board){

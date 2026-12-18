@@ -7,19 +7,42 @@
  const range=p=>date(p.inicio)+' a '+date(p.fim);
  const key=p=>JSON.stringify([p.root,p.inicio,p.fim]);
  const node=(tag,label)=>{const el=document.createElement(tag);el.textContent=label;return el};
- const legend='Preto: cadastro ou interrupção • Verde-escuro: dia da execução • Azul: demais dias do período cumprido • Vermelho: período vencido sem execução • Verde-claro: período em andamento • Cinza: fora do período • Amarelo: feriado • Verde-claro com identificação: folga • Azul-claro: férias • Roxo: período aprovado (dias de trabalho)';
+ const legend='Preto: cadastro ou interrupção • Verde-escuro: dia da execução • Azul: demais dias do período cumprido • Vermelho: período vencido sem execução • Verde-claro: período em andamento • Cinza: fora do período • Marcações verdes: mesmas datas e motivos de Folgas e Feriados do executor • Roxo: período aprovado (dias de trabalho)';
+ // A agenda individual é a fonte da apresentação. A RPC de dispensas mantém as
+ // restrições operacionais, inclusive quando uma dispensa não foi marcada no cadastro.
  function marks(data){
-  const result=new Map();
+  const result=new Map(),personal=Array.isArray(data.folgas_datas);
+  const official=(raw,tipo)=>{
+   const reason=String(raw||''),comp=reason.startsWith('Folga compensatória');
+   const holiday=comp?reason.match(/feriado compensado: (\d{4}-\d{2}-\d{2})/i)?.[1]:null;
+   const label=comp?'Folga Compensatória':reason;
+   const description=comp?(holiday?'Folga Compensatória — feriado compensado em '+date(holiday):'Folga Compensatória'):reason;
+   return {label,description:description||'Data marcada no calendário individual',tipo:tipo||(/^feriado/i.test(reason)?'holiday':/^férias/i.test(reason)?'vacation':'leave'),color:'#d3ead9',border:'2px solid #197642',official:true};
+  };
   for(const row of data.indisponiveis||[]){
-   const label=({holiday:'FERIADO',vacation:'FÉRIAS',leave:'FOLGA'})[row.tipo]||'FOLGA';
-   result.set(row.dia,{label,color:({holiday:'#f9e3a9',vacation:'#c9dcfa',leave:'#bde7c9'})[row.tipo]||'#bde7c9',description:row.motivo||label});
+   if(!row?.dia)continue;
+   const reason=String(row.motivo||({holiday:'Feriado',vacation:'Férias',leave:'Folga semanal'})[row.tipo]||'Dispensa');
+   if(!personal){
+    const label=row.tipo==='holiday'?'Feriado':row.tipo==='vacation'?'Férias':reason;
+    result.set(row.dia,{...official(label,row.tipo),description:reason});
+   }else{
+    // Não inventar marcação na agenda pessoal (ex.: feriado padrão sem registro).
+    // Mesmo sem marca visual, a dispensa não é dia de trabalho nem recebe APROVADA.
+    result.set(row.dia,{label:row.tipo==='vacation'?'Férias':'',description:reason,tipo:row.tipo,color:row.tipo==='vacation'?'#c9dcfa':'#f5faf8',border:'1px solid #bdcec9',official:false});
+   }
   }
-  for(const h of data.feriados||[]){
-   const other=result.get(h.dia);
-   const label=other&&other.label!=='FERIADO'?other.label+' · FERIADO':'FERIADO';
-   result.set(h.dia,{label,color:'#f9e3a9',description:label+' — '+h.nome});
+  if(personal)for(const d of data.folgas_datas){
+   if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))continue;
+   result.set(d,official(data.folgas_motivos?.[d]||'',result.get(d)?.tipo));
   }
   return result;
+ }
+ function paintMark(cell,mark){
+  if(!mark)return;
+  cell.style.background=mark.color;
+  cell.style.color='#17382c';
+  if(mark.border)cell.style.border=mark.border;
+  cell.style.opacity='1';
  }
  async function approvals(request,id){
   try{
@@ -35,6 +58,7 @@
   cell.querySelector('small').textContent=mark?mark.label:'APROVADA';
   cell.style.background=mark?mark.color:'#6B21A8';
   cell.style.color=mark?'#17382c':'#FFFFFF';
+  if(mark)paintMark(cell,mark);
   cell.style.cursor='default';
   cell.removeAttribute('role');cell.removeAttribute('tabindex');cell.onclick=null;cell.onkeydown=null;
   if('disabled' in cell)cell.disabled=true;
@@ -59,8 +83,9 @@
    registered:['#111111','CADASTRO','white'],interrupted:['#111111','INTERROMPIDA','white'],
    late:['#b91c1c','NÃO CONCLUÍDA','white'],active:['#def4e4','NO PRAZO'],outside:['#edf0ed','']
   }[state];
-  const base=mark&&!['execution','registered','interrupted'].includes(state)?mark.color:color;
+  const base=mark?mark.color:color;
   cell.style.cssText='min-width:0;min-height:58px;padding:4px 1px;text-align:center;border-radius:7px;border:1px solid #ccd5cf;opacity:1;white-space:normal;background:'+base+';color:'+(base===color?ink||'#34483b':'#17382c');
+  if(mark)paintMark(cell,mark);
   const caption=mark&&!['execution','registered','interrupted'].includes(state)?'':label;
   const small=node('small',[caption,mark?.label].filter(Boolean).join(' · '));
   small.style.cssText='display:block;font-size:clamp(7px,2.1vw,9px);line-height:1.2;overflow-wrap:anywhere';
@@ -162,5 +187,5 @@
    for(const t of tasks)if(codes.has(t.codigo_tarefa))t.codigo_tarefa=codes.get(t.codigo_tarefa);
   }catch{ /* Uma falha de consulta não impede o acesso ao quadro. */ }
  }
- window.FSJPeriodReview={calendar,key,range,original,numbers,marks,display,legend,approvals,approvedDay,supported,forDay,bindApproval,executionDay};
+ window.FSJPeriodReview={calendar,key,range,original,numbers,marks,paintMark,display,legend,approvals,approvedDay,supported,forDay,bindApproval,executionDay};
 })();
