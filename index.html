@@ -17,7 +17,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FSJ</title>
-<meta name="fsj-build" content="20261201-folgas-celular-02">
+<meta name="fsj-build" content="20261217-seletores-proprietario-01">
 <meta name="theme-color" content="#e2f6fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FSJ">
@@ -813,7 +813,7 @@ async function copiarLinkReserva(){
  try{if(!navigator.clipboard?.writeText)throw Error('Clipboard indisponivel');await navigator.clipboard.writeText(link);status.textContent='Link copiado. Cole na mensagem que desejar enviar.';}
  catch{status.replaceChildren(document.createTextNode('Copie este link: '));const input=document.createElement('input');input.value=link;input.readOnly=true;input.setAttribute('aria-label','Link do Assistente FSJ.VM');status.append(input);input.focus();input.select();}
 }
-const FSJ_BUILD='20261201-folgas-celular-02';
+const FSJ_BUILD='20261217-seletores-proprietario-01';
 const fsjDataHora=x=>new Date(x).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const fsjAbertoEm=new Date();
 ultimaAtualizacao.textContent='Verificando atualização…';
@@ -4212,6 +4212,7 @@ function fsjCompactOwnerPersonSelector(sel){
  if(!trigger){trigger=document.createElement('button');trigger.type='button';trigger.className='fsj-compact-person-trigger';sel.after(trigger);}
  const selected=sel.selectedOptions[0];trigger.textContent=(selected?selected.textContent:'Todas as pessoas')+'  ▾';
  trigger.onclick=()=>{
+  if(window.fsjAbrirSelecaoProprietario(sel,'Selecionar pessoa'))return;
   const overlay=document.createElement('div');overlay.className='fsj-compact-person-overlay';overlay.setAttribute('role','presentation');
   const panel=document.createElement('div');panel.className='fsj-compact-person-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Selecionar pessoa');
   const heading=document.createElement('div');heading.className='fsj-compact-person-heading';heading.append(document.createTextNode('Selecionar pessoa'));
@@ -4626,7 +4627,7 @@ b.onclick=()=>{sel.value=o.value;sel.dispatchEvent(new Event('input',{bubbles:tr
 render();panel.append(header,items,nav);backdrop.append(panel);backdrop.addEventListener('click',e=>{if(e.target===backdrop)close()});
 overlay=backdrop;document.body.appendChild(backdrop);x.focus();
 }
-document.addEventListener('click',function(e){if(!mobile()||overlay)return;const sel=e.target.closest&&e.target.closest('select');if(!sel||sel.id==='demandaFuncionario'||sel.multiple||sel.size>1||sel.disabled||sel.closest('#fsjPagedSelectBackdrop'))return;
+document.addEventListener('click',function(e){if(!mobile()||overlay||window.fsjSelecaoProprietarioAtiva())return;const sel=e.target.closest&&e.target.closest('select');if(!sel||sel.id==='demandaFuncionario'||sel.multiple||sel.size>1||sel.disabled||sel.closest('#fsjPagedSelectBackdrop'))return;
 // Intercept before the Android native picker opens, without changing the original select element.
 e.preventDefault();e.stopPropagation();open(sel);
 },true);
@@ -4811,6 +4812,17 @@ window.addEventListener('resize',()=>{if(overlay&&!mobile())close()});
 <script id="fsjDemandasSelectFix20261121">
 (function(){
  const mobile=()=>matchMedia('(max-width:1000px) and (pointer:coarse)').matches;
+ const ownerMobile=()=>window.FSJ_PLATFORM?.platform==='celular'&&window.fsjOwnerVerified===true;
+ window.fsjSelecaoProprietarioAtiva=ownerMobile;
+ const personFields=new Set(['personSelect','taskPersonPicker','demandaFuncionario','folgasPessoaSelect',
+  'fsjEmergenciaPessoa','fsjReportDailyPerson','fsjReportPerson','fsjResumoPessoaFiltro','msgTarget','fsjArquivoPessoa']);
+ function ownerChoices(el,options){
+  if(personFields.has(el.id)||el.closest('#fsjEscolherExecutorCalendario')){
+   const inactive=new Set((S.people||[]).filter(p=>p.active===false).map(p=>String(p.id)));
+   options=options.filter(o=>!inactive.has(o.value.replace(/^supervisor:/,'')));
+  }
+  return options.sort((a,b)=>a.label.trim().localeCompare(b.label.trim(),'pt-BR',{sensitivity:'base',numeric:true}));
+ }
  const fields=[['demandaFuncionario','Selecionar funcionário'],['demandaSituacao','Selecionar situação'],['demandaMesAno','Selecionar mês/ano']];
  function choicesFor(el){
   if(el.type!=='month')return [...el.options].filter(o=>!o.disabled&&!o.hidden).map(o=>({value:o.value,label:o.textContent}));
@@ -4822,15 +4834,18 @@ window.addEventListener('resize',()=>{if(overlay&&!mobile())close()});
   if(el.type==='month')return el.value?new Date(el.value+'-01T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}):'Selecionar mês/ano';
   return el.selectedOptions[0]?.textContent||'Selecione';
  }
- function open(el,title,sync){
+ function open(el,title,sync,original=false){
   document.getElementById('fsjDemandasSelectDialog')?.remove();
-  const options=choicesFor(el);let page=Math.max(0,Math.floor(Math.max(0,options.findIndex(o=>o.value===el.value))/5)),total=Math.max(1,Math.ceil(options.length/5));
+  const choices=choicesFor(el);
+  const options=ownerMobile()?ownerChoices(el,choices):choices;
+  let page=Math.max(0,Math.floor(Math.max(0,options.findIndex(o=>o.value===el.value))/5)),total=Math.max(1,Math.ceil(options.length/5));
   const dialog=document.createElement('div');dialog.id='fsjDemandasSelectDialog';
   const panel=document.createElement('section');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');
   const head=document.createElement('div');head.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px';
   const titleEl=document.createElement('strong');titleEl.textContent=title;
   const close=document.createElement('button');close.type='button';close.textContent='Fechar';close.onclick=()=>dialog.remove();head.append(titleEl,close);
   const items=document.createElement('div');items.className='fsj-choices';
+  if(ownerMobile())items.style.overflowY='auto';
   const nav=document.createElement('div');nav.className='fsj-choice-nav';
   const prev=document.createElement('button');prev.type='button';prev.textContent='←';
   const counter=document.createElement('span');
@@ -4839,7 +4854,13 @@ window.addEventListener('resize',()=>{if(overlay&&!mobile())close()});
    items.replaceChildren();
    for(const option of options.slice(page*5,page*5+5)){
     const button=document.createElement('button');button.type='button';button.textContent=option.label;
-    button.onclick=()=>{el.value=option.value;el.dispatchEvent(new Event('change',{bubbles:true}));sync();dialog.remove();if(el.id==='demandaFuncionario'||el.id==='demandaSituacao')window.renderDemandas?.();};
+    button.onclick=()=>{
+     el.value=option.value;
+     if(original)el.dispatchEvent(new Event('input',{bubbles:true}));
+     el.dispatchEvent(new Event('change',{bubbles:true}));
+     sync?.();dialog.remove();
+     if(!original&&(el.id==='demandaFuncionario'||el.id==='demandaSituacao'))window.renderDemandas?.();
+    };
     items.append(button);
    }
    counter.textContent=(page+1)+' / '+total;prev.disabled=page===0;next.disabled=page===total-1;
@@ -4848,7 +4869,33 @@ window.addEventListener('resize',()=>{if(overlay&&!mobile())close()});
   nav.append(prev,counter,next);panel.append(head,items,nav);dialog.append(panel);
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.remove()});
   document.body.append(dialog);draw();
+  if(ownerMobile())close.focus();
  }
+ window.fsjAbrirSelecaoProprietario=(el,title)=>{
+  if(!ownerMobile())return false;
+  open(el,title,null,true);
+  return true;
+ };
+ function ownerField(e){
+  if(!ownerMobile())return;
+  const el=e.target.closest?.('select:not(:disabled):not([multiple])');
+  if(el&&el.size<=1)return el;
+ }
+ // Bloqueia o menu nativo, mas só abre a janela após soltar o toque.
+ document.addEventListener('mousedown',e=>{
+  const el=ownerField(e);
+  if(el){e.preventDefault();el.focus();}
+ },true);
+ document.addEventListener('click',e=>{
+  const el=ownerField(e);
+  if(!el)return;
+  e.preventDefault();e.stopPropagation();
+  const label=el.labels?.[0]?.firstChild?.textContent.trim();
+  window.fsjAbrirSelecaoProprietario(el,el.getAttribute('aria-label')||label||'Selecionar opção');
+ },true);
+ document.addEventListener('keydown',e=>{
+  if(ownerMobile()&&e.key==='Escape')document.getElementById('fsjDemandasSelectDialog')?.remove();
+ });
  function init(){
   const pairs=[];
   for(const [id,title] of fields){

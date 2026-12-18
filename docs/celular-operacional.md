@@ -209,3 +209,9 @@ Instalação web pela atualização automática existente. Publicação Pages e 
 Na versão `20261129-paginas-tarefas-celular-01`, a quantidade de cartões por página acompanha o espaço disponível abaixo dos filtros e acima da navegação. A regra vale nas consultas por situação, em Tarefas em Execução, nas demandas individuais registradas e em Tarefas Não Cumpridas do Proprietário. No Gestor vale em Tarefas em Execução. A ordem dos registros e as ações de cada cartão continuam seguindo a consulta e o perfil existentes. O quadro do Executor e a consulta do Supervisor já usam paginação pela altura, pelos mecanismos próprios. Um cartão maior que a área disponível ocupa uma página e pode ser lido pela rolagem já oferecida pelo painel.
 
 A recuperação usa o histórico Git. A referência anterior é `75631e1`. A validação em sessão real do Proprietário é registrada após o teste no aparelho. Esta alteração é distribuída pela atualização web existente.
+
+## Seletores do Proprietário — 20261217-seletores-proprietario-01
+
+O perfil verificado no celular usa a janela de consulta de demandas também nos campos comuns e no filtro compacto de Tarefas em Execução. A lista é ordenada em português e paginada de cinco em cinco. A filtragem de inativos ocorre na apresentação, preservando os valores do cadastro e as permissões. Fechar cancela a seleção.
+
+Execute `node tests/seletores-proprietario.cjs` com Playwright e Chromium e `node tests/automatic-update-contract.cjs`. Os testes com dados fictícios e emulação de toque não certificam o aparelho. Após a publicação web, conferir no Android do Proprietário o toque em Registrar demanda, o filtro de Tarefas em Execução, as setas, o contador, o cancelamento e a seleção. Aguardar aprovação expressa. Para recuperar, reverter apenas o commit desta entrega e republicar pelo fluxo normal. Referência anterior 136b0c8, cópias de segurança mantidas.

@@ -1058,3 +1058,7 @@ Para abrir, use **Consultar espelho do executor** no acesso individual ou na tel
 Se a sessão do Proprietário vencer, o espelho tenta renová-la. Quando for preciso entrar novamente, use **Reabrir sessão do Proprietário**. Ao voltar à aba do espelho, a consulta retoma com o link que ficou preenchido.
 
 Para futuras edições, adote a versão homologada como base. O quadro é `quadro.html`, em modo de consulta pelo espelho. A página de acesso é `espelho-executor.html` e a autorização usa a ação `espelho` do serviço `resposta-tarefa` v53. O histórico Git conserva a implementação homologada para recuperação.
+
+## Seleção no celular do Proprietário — 20261217-seletores-proprietario-01
+
+Ao tocar no campo, use as setas para percorrer cinco opções por página. Fechar cancela sem modificar o campo. A lista de pessoas omite inativos. A atualização web segue o fluxo automático ao abrir ou retomar em condição segura. A instalação no aparelho e a homologação pelo Proprietário continuam pendentes. Consulte [Celular operacional](celular-operacional.md) para testes e recuperação.
