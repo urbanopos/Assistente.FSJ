@@ -17,7 +17,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FSJ</title>
-<meta name="fsj-build" content="20261218-calendario-folgas-executor-01">
+<meta name="fsj-build" content="20261218-link-concluidas-desktop-01">
 <meta name="theme-color" content="#e2f6fc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FSJ">
@@ -822,7 +822,7 @@ async function copiarLinkReserva(){
  try{if(!navigator.clipboard?.writeText)throw Error('Clipboard indisponivel');await navigator.clipboard.writeText(link);status.textContent='Link copiado. Cole na mensagem que desejar enviar.';}
  catch{status.replaceChildren(document.createTextNode('Copie este link: '));const input=document.createElement('input');input.value=link;input.readOnly=true;input.setAttribute('aria-label','Link do Assistente FSJ.VM');status.append(input);input.focus();input.select();}
 }
-const FSJ_BUILD='20261218-calendario-folgas-executor-01';
+const FSJ_BUILD='20261218-link-concluidas-desktop-01';
 const fsjDataHora=x=>new Date(x).toLocaleString('pt-BR',{timeZone:'America/Recife',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const fsjAbertoEm=new Date();
 ultimaAtualizacao.textContent='Verificando atualização…';
@@ -2054,7 +2054,32 @@ async function fsjAbrirPerguntas(){
  try{await Promise.all([fsjAtualizarRetornos(false),fsjCarregarRespostasPerguntas()]);fsjPerguntaIndice=0;fsjRenderPerguntas();}
  catch(e){status.textContent='Não foi possível carregar as perguntas. Confira a conexão e tente novamente.';}
 }
-async function abrirDemandasSituacao(situacao){if(!['Em aberto','Concluída','Pendente','Aguardando gestão','Interrompida'].includes(situacao))return;try{await fsjAtualizarRetornos();window.fsjFiltroResumoSituacao=situacao;navTo('tarefasPorSituacao');fsjRenderTarefasPorSituacao();}catch(e){alert('Não foi possível consultar os dados atuais do Supabase. Tente novamente.');}}
+async function abrirDemandasSituacao(situacao){
+ if(!['Em aberto','Concluída','Pendente','Aguardando gestão','Interrompida'].includes(situacao))return;
+ try{
+  await fsjAtualizarRetornos();
+  // O contador de concluídas do Desktop Proprietário consulta a mesma tela
+  // operacional de execução (inclusive os períodos ainda não aprovados).
+  if(situacao==='Concluída'&&window.FSJ_PLATFORM?.platform==='desktop'&&window.fsjOwnerVerified===true&&!window.fsjExited){
+   navTo('tarefasEmExecucao');
+   if(currentPage!=='tarefasEmExecucao')return;
+   const lista=document.getElementById('fsjExecucaoLista');
+   const status=document.getElementById('fsjExecucaoStatus');
+   if(!lista||!status)return;
+   // A entrada normal cria os filtros. O atalho deve abranger todas as categorias e responsáveis.
+   for(const id of ['fsjArquivoPessoa','fsjArquivoGrupo','fsjExecucaoNumero']){
+    const campo=document.getElementById(id);if(campo)campo.value='';
+   }
+   lista.dataset.fsjCategory='';
+   lista.dataset.fsjFilterKey='';
+   lista.dataset.fsjPageIndex='0';
+   status.value='Concluída';
+   fsjRenderTarefasEmExecucao();
+   return;
+  }
+  window.fsjFiltroResumoSituacao=situacao;navTo('tarefasPorSituacao');fsjRenderTarefasPorSituacao();
+ }catch(e){alert('Não foi possível consultar os dados atuais do Supabase. Tente novamente.');}
+}
 let fsjExecucoes=[];
 let fsjTemposExecucoes=[];
 function fsjIntervaloHoras(start,end){if(!start||!end)return '—';const ms=new Date(end).getTime()-new Date(start).getTime();return Number.isFinite(ms)&&ms>=0?(ms/3600000).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' h':'—';}
