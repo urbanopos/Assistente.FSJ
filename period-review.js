@@ -4,7 +4,36 @@
  const range=p=>date(p.inicio)+' a '+date(p.fim);
  const key=p=>JSON.stringify([p.root,p.inicio,p.fim]);
  const node=(tag,label)=>{const el=document.createElement(tag);el.textContent=label;return el};
- function calendar(p,submit,refresh){
+ const legend='Preto: cadastro ou interrupção • Verde-escuro: dia da execução • Azul: demais dias do período cumprido • Vermelho: período vencido sem execução • Verde-claro: período em andamento • Cinza: fora do período • Amarelo: feriado • Verde-claro com identificação: folga • Azul-claro: férias';
+ function marks(data){
+  const result=new Map();
+  for(const row of data.indisponiveis||[]){
+   const label=({holiday:'FERIADO',vacation:'FÉRIAS',leave:'FOLGA'})[row.tipo]||'FOLGA';
+   result.set(row.dia,{label,color:({holiday:'#f9e3a9',vacation:'#c9dcfa',leave:'#bde7c9'})[row.tipo]||'#bde7c9',description:row.motivo||label});
+  }
+  for(const h of data.feriados||[]){
+   const other=result.get(h.dia);
+   const label=other&&other.label!=='FERIADO'?other.label+' · FERIADO':'FERIADO';
+   result.set(h.dia,{label,color:'#f9e3a9',description:label+' — '+h.nome});
+  }
+  return result;
+ }
+ function display(cell,day,number,state,mark){
+  const [color,label,ink]={
+   execution:['#167044','CONCLUÍDA','white'],covered:['#dbeafe','CUMPRIDA','#185aa0'],
+   registered:['#111111','CADASTRO','white'],interrupted:['#111111','INTERROMPIDA','white'],
+   late:['#b91c1c','NÃO CONCLUÍDA','white'],active:['#def4e4','NO PRAZO'],outside:['#edf0ed','']
+  }[state];
+  const base=mark&&!['execution','registered','interrupted'].includes(state)?mark.color:color;
+  cell.style.cssText='min-width:0;min-height:58px;padding:4px 1px;text-align:center;border-radius:7px;border:1px solid #ccd5cf;opacity:1;white-space:normal;background:'+base+';color:'+(base===color?ink||'#34483b':'#17382c');
+  const caption=mark&&!['execution','registered','interrupted'].includes(state)?'':label;
+  const small=node('small',[caption,mark?.label].filter(Boolean).join(' · '));
+  small.style.cssText='display:block;font-size:clamp(7px,2.1vw,9px);line-height:1.2;overflow-wrap:anywhere';
+  cell.replaceChildren(node('b',number),small);
+  cell.title=[date(day),label,mark?.description].filter(Boolean).join(' · ');
+  cell.setAttribute('aria-label',cell.title);
+ }
+ function calendar(p,submit,refresh,read=submit){
   const dialog=node('dialog','');
   dialog.setAttribute('aria-label','Conferir período concluído');
   dialog.style.cssText='width:min(94vw,450px);max-height:90dvh;overflow:auto;box-sizing:border-box;padding:14px;border:none;border-radius:14px;color:#163b29;background:white';
@@ -17,7 +46,12 @@
   nav.append(prev,month,next);
   const grid=node('div','');
   grid.style.cssText='display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center';
-  dialog.append(close,node('h3',p.code+' — '+p.text),node('strong',range(p)),message,nav,grid);
+  const info=node('p',''),keyText=node('p',legend);
+  keyText.style.cssText='font-size:12px;line-height:1.4;margin:10px 0';
+  info.style.cssText='font-size:12px;margin:5px 0';
+  dialog.append(close,node('h3',p.code+' — '+p.text),node('strong','Período de execução: '+range(p)),message,nav,grid,info,keyText);
+  const executed=p.completedAt?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Recife'}).format(new Date(p.completedAt)):p.reference;
+  let sequence=0;
   let cursor=new Date(p.inicio.slice(0,7)+'-01T12:00:00Z'),busy=false;
   dialog.oncancel=e=>{if(busy)e.preventDefault()};
   dialog.onclose=()=>dialog.remove();
@@ -32,25 +66,38 @@
    }
    dialog.close();refresh(p);
   }
-  function draw(){
+  async function draw(){
+   const request=++sequence;
    const prefix=cursor.toISOString().slice(0,7);
    prev.disabled=prefix<=p.inicio.slice(0,7);next.disabled=prefix>=p.fim.slice(0,7);
    month.textContent=cursor.toLocaleDateString('pt-BR',{timeZone:'UTC',month:'long',year:'numeric'});
    grid.replaceChildren();
+   let off=new Map();
+   info.textContent='Consultando folgas e feriados…';
+   try{
+    const data=await read({action:'calendario',mes:prefix,pessoa:p.executor});
+    if(request!==sequence||!dialog.open)return;
+    if(!Array.isArray(data?.indisponiveis)||!Array.isArray(data?.feriados))throw Error();
+    off=marks(data);info.textContent='';
+   }catch{
+    if(request!==sequence||!dialog.open)return;
+    info.textContent='Folgas e feriados indisponíveis. Reabra para consultar.';
+   }
    for(const label of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'])grid.append(node('b',label));
    for(let i=0;i<cursor.getUTCDay();i++)grid.append(node('span',''));
    for(let n=1;n<=new Date(Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth()+1,0)).getUTCDate();n++){
     const day=prefix+'-'+String(n).padStart(2,'0'),b=node('button',String(n));
     const inside=day>=p.inicio&&day<=p.fim;
     b.disabled=!inside||!submit;
-    b.style.cssText='min-width:0;min-height:42px;padding:2px;border-radius:6px;border:0;background:'+(inside?'#176341;color:white':'#edf1ef;color:#64726c');
-    if(inside){b.title=date(day)+' · Concluída';b.onclick=()=>approve(day)}
+    const state=day===p.interrupted?'interrupted':day===p.created?'registered':day===executed?'execution':inside?'covered':'outside';
+    display(b,day,n,state,off.get(day));
+    if(inside){b.onclick=()=>approve(day);b.style.cursor=submit?'pointer':'default'}
     grid.append(b);
    }
   }
   prev.onclick=()=>{cursor.setUTCMonth(cursor.getUTCMonth()-1);draw()};
   next.onclick=()=>{cursor.setUTCMonth(cursor.getUTCMonth()+1);draw()};
-  draw();document.body.append(dialog);dialog.showModal();
+  document.body.append(dialog);dialog.showModal();draw();
  }
  // A chave operacional permanece intacta. Somente a numeração exibida segue a série.
  function original(task,map){
@@ -76,5 +123,5 @@
    for(const t of tasks)if(codes.has(t.codigo_tarefa))t.codigo_tarefa=codes.get(t.codigo_tarefa);
   }catch{ /* Uma falha de consulta não impede o acesso ao quadro. */ }
  }
- window.FSJPeriodReview={calendar,key,range,original,numbers};
+ window.FSJPeriodReview={calendar,key,range,original,numbers,marks,display,legend};
 })();

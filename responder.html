@@ -122,7 +122,7 @@ html.fsj-periodic-calendar-only #fsjCalendarioExecutor p{margin:8px 0;line-heigh
  .fsj-phone-home,#fsjTaskFlowNav,#fsjInactivePageNotice{display:none!important}
  #fsjQuestionPage[hidden]{display:none!important}
 }
-</style><style>.fsj-page-navigation,.fsj-page-nav-row{display:none!important}#fsjTaskFlowFooter[hidden],#taskScreen[hidden]{display:none!important}</style><script src="./fsj-espelho.js?v=20261129-05"></script></head><body><header class="fsj-task-board-header" style="display:flex;align-items:center;gap:10px;min-height:70px;padding:10px 12px;background:#eaf3e8;color:#174b3b"><button type="button" id="fsjTaskHome" aria-label="Voltar ao menu principal" title="Menu principal" style="border:0;background:transparent;padding:0;cursor:pointer;flex-shrink:0"><img src="./icon-512.png" width="64" height="64" alt="Fazenda São José"></button><b class="response-brand" style="display:flex;flex-direction:column;gap:2px;font-size:22px">Fazenda São José<small style="font-size:14px;color:#886300">GESTÃO DE TAREFAS</small></b><a id="screenPrevious" data-fsj-screen-back hidden>Anterior</a><a id="fsjHeaderExit" href="./fsj-encerrado.html" aria-label="Sair do Assistente FSJ" style="margin-left:auto;display:inline-flex;align-items:center;justify-content:center;background:#17613e;color:#fff;border-radius:8px;padding:9px 12px;font:600 14px system-ui;text-decoration:none;white-space:nowrap;flex-shrink:0">Sair</a></header><main>
+</style><style>.fsj-page-navigation,.fsj-page-nav-row{display:none!important}#fsjTaskFlowFooter[hidden],#taskScreen[hidden]{display:none!important}</style><script src="./fsj-espelho.js?v=20261129-05"></script><script src="./period-review.js?v=3"></script></head><body><header class="fsj-task-board-header" style="display:flex;align-items:center;gap:10px;min-height:70px;padding:10px 12px;background:#eaf3e8;color:#174b3b"><button type="button" id="fsjTaskHome" aria-label="Voltar ao menu principal" title="Menu principal" style="border:0;background:transparent;padding:0;cursor:pointer;flex-shrink:0"><img src="./icon-512.png" width="64" height="64" alt="Fazenda São José"></button><b class="response-brand" style="display:flex;flex-direction:column;gap:2px;font-size:22px">Fazenda São José<small style="font-size:14px;color:#886300">GESTÃO DE TAREFAS</small></b><a id="screenPrevious" data-fsj-screen-back hidden>Anterior</a><a id="fsjHeaderExit" href="./fsj-encerrado.html" aria-label="Sair do Assistente FSJ" style="margin-left:auto;display:inline-flex;align-items:center;justify-content:center;background:#17613e;color:#fff;border-radius:8px;padding:9px 12px;font:600 14px system-ui;text-decoration:none;white-space:nowrap;flex-shrink:0">Sair</a></header><main>
 <div id="status" role="status">Carregando tarefa...</div><div class="card" id="taskScreen"><h1>Tarefa do dia</h1><div id="detail"></div><div id="executionControl"><p id="executionStatus" role="status" aria-live="polite"></p><div class="fsj-execution-actions"><button id="startTask" type="button" hidden>Iniciar tarefa</button><button id="suspendTask" type="button" hidden>Suspender tarefa</button><div id="taskAnswer" class="fsj-task-answer" hidden><strong>Finalizada a tarefa?</strong><div class="fsj-answer-buttons"><button type="button" id="answerYes">SIM</button><button type="button" id="answerNo">NÃO</button></div></div></div><p class="muted">Ao iniciar outra tarefa, a anterior será suspensa automaticamente.</p></div></div>
 <div id="form" class="card"><button type="button" id="reasonBack" class="fsj-nav-arrow fsj-response-back" aria-label="Anterior">←</button><h2>Justificativa — não concluída</h2><div class="choices" hidden><label><input type="radio" name="resposta" value="sim"> SIM</label><label><input type="radio" name="resposta" value="nao"> NÃO</label></div><label for="why"><b>Justificativa ou observação</b></label><textarea id="why" maxlength="2000" placeholder="Digite o motivo ou use o botão Ditar justificativa"></textarea><div id="missingBox" hidden><label for="missing"><b>Pedidos à administração / Itens faltantes</b></label><textarea id="missing" maxlength="2000" placeholder="Informe materiais, ferramentas ou outras providências necessárias à administração"></textarea><small>Quando preenchido, será criada uma tarefa para o Proprietário e o supervisor poderá consultar o aviso.</small></div><div class="buttons"><button type="button" class="secondary" id="listen">🔊 Ouvir tarefa</button><button type="button" class="secondary" id="dictate">🎙 Ditar justificativa</button></div><label for="files"><b>Fotos, vídeos ou áudios (opcional)</b></label><div class="buttons"><button type="button" class="secondary" id="openGallery">🖼 Escolher foto do Android</button></div><input id="galleryFiles" type="file" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-label="Selecionar fotos da galeria"><input id="files" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,audio/webm" multiple><small>Até 3 arquivos, no máximo 10 MB cada.</small><div class="buttons"><button id="reasonNext" type="button" hidden>Próxima página →</button><button id="send">Enviar justificativa</button></div><p class="muted">Respostas permitidas das 7h às 12h e das 14h às 16h20, no horário de Pernambuco.</p></div>
 <div id="done" class="card"><h2>Resposta registrada</h2><p>Obrigado. Sua resposta foi encaminhada à gestão.</p></div>
@@ -295,6 +295,7 @@ function fsjCalendarioExecutor(info){
   const number=detail.querySelector('.task strong');
   if(number&&review.codigo)number.textContent=fsjResponseTaskNumber(review.codigo,frequency);
  }else if(!daily){help.textContent='Não foi possível atualizar as aprovações. Consulte novamente.'}
+ info.marcasCalendario=!daily&&window.FSJPeriodReview?FSJPeriodReview.marks(result):new Map();
  period=result.periodo||null;periodLabel.hidden=daily||!period?.inicio||!period?.fim;if(!periodLabel.hidden)periodLabel.textContent='Período de execução: '+dateBR(period.inicio)+' a '+dateBR(period.fim);monthLoaded=true;byDay.clear();for(const x of result.dias||[])byDay.set(x.dia,x.situacao);calendarOffs=new Map((result.indisponiveis||[]).map(x=>[x.dia,x]));const eligible=[...byDay.keys()].filter(d=>byDay.get(d)!=='registro'&&d<=recife&&(!daily||(!unavailable.has(d)&&!calendarOffs.has(d))));const doneCount=eligible.filter(d=>byDay.get(d)==='cumprida').length;summary.textContent='Realizados / disponíveis: '+doneCount+' / '+eligible.length+' ('+(eligible.length?(100*doneCount/eligible.length).toFixed(1):'0')+'%)';draw();}catch(e){if(request===requestSequence)status.textContent=e.message||'Falha ao consultar calendário';}}
  const bar=document.createElement('div');bar.style.cssText='display:flex;align-items:center;gap:12px;margin:8px 0';
  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px';
@@ -313,11 +314,20 @@ function fsjCalendarioExecutor(info){
   for(let day=1;day<=new Date(year,month+1,0).getDate();day++){
    const date=year+'-'+String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
    const button=document.createElement('button');button.type='button';button.textContent=String(day);
-   if(approvals.some(a=>date>=a.periodo_inicio&&date<=a.periodo_fim)){
+   const badge=info.marcasCalendario?.get(date);
+   const approved=approvals.find(a=>date>=a.periodo_inicio&&date<=a.periodo_fim);
+   if(approved){
     button.disabled=true;button.dataset.situacao='aprovado';
     button.style.cssText='min-width:0;height:45px;padding:0;background:#145737;color:white;opacity:1;border:0;border-radius:6px';
+    const execution=approved.concluida_em&&new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Recife'}).format(new Date(approved.concluida_em))===date;
+    button.style.background=execution?'#167044':'#dbeafe';button.style.color=execution?'white':'#185aa0';
     const mark=document.createElement('small');mark.style.cssText='display:block;font-size:clamp(7px,2vw,10px)';
     mark.textContent='Aprovado';button.append(mark);button.title=date+' — Aprovado';
+    if(badge){
+     if(!execution){button.style.background=badge.color;button.style.color='#17382c';}
+     mark.style.whiteSpace='normal';mark.textContent+=' · '+badge.label;
+     button.title+=' · '+badge.description;
+    }
     grid.append(button);continue;
    }
    const offReason=calendarOffs.get(date);
@@ -338,11 +348,19 @@ function fsjCalendarioExecutor(info){
     button.setAttribute('aria-label',day+' — '+String(offReason.motivo||'Dispensada'));
     button.style.background=isVacation?'#c9dcfa':isHoliday?'#f9e3a9':'#bde7c9';
    }
+   if(badge){
+    if(!executionDay&&!registered){button.style.background=badge.color;button.style.color='#17382c'}
+    button.style.opacity='1';
+    const text=document.createElement('small');text.textContent=badge.label;
+    text.style.cssText='display:block;font-size:clamp(7px,2vw,10px);line-height:1;white-space:normal;overflow-wrap:anywhere';
+    button.append(text);button.title=date+' — '+badge.description;button.setAttribute('aria-label',button.title);
+   }
    button.onclick=async()=>{if(calendarBusy)return;if(!confirm('Confirmar a conclusão '+(daily?'no dia '+date.split('-').reverse().join('/'):'de todo o período')+'?'))return;calendarBusy=true;draw();try{const jwt=calendarOwnerJwt||window.fsjOwnerDiagnosticToken;const headers={'Content-Type':'application/json'};if(jwt)headers.Authorization='Bearer '+jwt;const r=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify({action:'calendar-complete',token,dia:date})});const result=await r.json();if(!r.ok)throw Error(result.erro||'Falha ao salvar');byDay.set(date,'cumprida');status.textContent='Conclusão registrada para '+date.split('-').reverse().join('/')+(result.atrasada?' — regularização de atraso':'');await fetchMonth();}catch(e){status.textContent=e.message||'Não foi possível registrar';}finally{calendarBusy=false;draw();}};
    grid.append(button);
   }
  }
- const legend=document.createElement('p');legend.className='muted';legend.textContent='Verde-escuro: dia da execução. Azul: demais dias do período cumprido (bloqueados). Vermelho: período vencido sem execução. Folgas, feriados e férias seguem o calendário oficial.';host.append(periodLabel,bar,grid,summary,help,legend);draw();detail.after(host);fetchMonth();
+ const legend=document.createElement('p');legend.className='muted';legend.textContent='Verde-escuro: dia da execução. Azul: demais dias do período cumprido (bloqueados). Vermelho: período vencido sem execução. Folgas, feriados e férias seguem o calendário oficial.';if(!daily&&window.FSJPeriodReview)legend.textContent=FSJPeriodReview.legend+' • Aprovado: período arquivado.';
+ host.append(periodLabel,bar,grid,summary,help,legend);draw();detail.after(host);fetchMonth();
  if(!daily){
   const refresh=()=>{if(!host.isConnected)document.removeEventListener('visibilitychange',refresh);else if(!document.hidden)fetchMonth()};
   document.addEventListener('visibilitychange',refresh);

@@ -3,7 +3,7 @@
 <style>body{font:16px system-ui,sans-serif;margin:0;background:#f0f5f1;color:#193e2a}header{background:transparent;text-align:center;padding:0;border:0}main{max-width:520px;margin:auto;padding:16px}h1{font-size:21px;margin:0}h2{font-size:18px}button,a.link{box-sizing:border-box;border:0;border-radius:9px;background:#246a3b;color:white;padding:13px;font:600 15px system-ui,sans-serif;text-align:center;display:block;width:100%;text-decoration:none}button:disabled{opacity:.5}select{width:100%;padding:11px;border-radius:8px;border:1px solid #a6bba9}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.grid button{min-height:60px}#consulta{margin:0;padding:10px;box-shadow:none}#consulta .fsjGestorFiltros button{min-height:44px}#consultaConteudo>p{font-size:14px;margin:8px 0}#consultaConteudo strong{font-size:14px}#consultaConteudo>div>div{font-size:14px}#panel>.card{margin-top:6px}#status[hidden]{display:none}.note{font-size:13px;color:#526858}.card{background:white;border-radius:13px;padding:14px;margin:14px 0;box-shadow:0 1px 5px #0001}#status{padding:12px;background:#fff6df;border-radius:8px}.fsjCalendarGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;margin:8px 0}.fsjCalendarGrid>strong{font-size:12px;padding:7px 0}.fsjCalendarDay{padding:10px 0;border-radius:8px;font-weight:700;font-size:14px}.fsjCalendarDay.work{background:#c8e8c5;color:#184c29}.fsjCalendarDay.off{background:#185b34;color:white}.fsjCalendarDay.holiday{background:#efcf6a;color:#513d0c}.fsjCalendarDay.vacation{background:#2461a8;color:white}.fsjCalendarLegend{font-size:12px;line-height:1.4}.fsjGestorHeader{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:0;text-align:left;width:100%;max-width:none;margin:0}.fsjGestorHeader img{display:block;width:100%;height:auto;max-height:none;object-fit:contain;transform:scaleY(.9);transform-origin:left center}.fsjGestorHeader #fsjGestorInicioLogo{display:block;width:100%;min-height:0;cursor:pointer;touch-action:manipulation;border-radius:0}.fsjGestorHeader small{display:block;font-size:14px;font-weight:600;color:#194d35}.fsjGestorHeader #fsjGestorInicioLogo:focus-visible{outline:3px solid #185b34;outline-offset:2px}#consulta[hidden],#inicioGestor[hidden],#fsjGestorPessoaTopo[hidden],#panel[hidden]{display:none!important}.fsjGestorHeader h1{font-size:19px}.fsjGestorHeader small{font-size:12px}@media(max-width:600px){html,body{height:100%;overflow:hidden}body{font-size:14px}body{display:flex;flex-direction:column}header{flex:none;padding:0}main{box-sizing:border-box;flex:1;min-height:0;height:auto;overflow:hidden;padding:8px 12px;width:100%}#panel,#panel>.card{height:100%;min-height:0}#panel>.card{box-sizing:border-box;margin:0;padding:10px 12px;display:flex;flex-direction:column;overflow:hidden}#consulta:not([hidden]){display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;padding:0}#consultaTitulo{margin:3px 0 6px;font-size:19px}#fsjGestorPessoaTopo:not([hidden]){flex:none}#fsjGestorPessoaTopo>div{margin:3px 0 7px!important}#fsjGestorPessoaTopo label{margin-bottom:3px!important}#fsjGestorPessoaTopo select{padding:8px}#consultaConteudo{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}#consultaConteudo .fsjGestorFiltros{flex:none;margin:4px 0!important}#consultaConteudo .fsjGestorFiltros button{min-height:40px!important;padding:6px 2px!important}#consultaConteudo>p{margin:5px 0!important}#consultaConteudo>div:not(.fsjGestorFiltros){min-height:0;overflow-y:auto}#consultaConteudo nav{flex:none;margin:6px 0!important}#consultaConteudo nav button{padding:6px!important}#voltar{flex:none;margin-top:5px!important;padding:10px!important}#voltar[hidden]{display:none!important}#inicioGestor{overflow:auto}#name[hidden]{display:none!important}} </style><script src="../../paginas-de-tarefas.js?v=20261129-01"></script><script src="../../../fsj-espelho.js?v=20261129-05"></script></head>
 <body><header><div class="fsjGestorHeader"><a href="#" id="fsjGestorInicioLogo" aria-label="Voltar à página inicial do Gestor" style="padding:0;background:transparent;border:0"><img src="../../../fsj-logotipo.webp" alt="Fazenda São José — voltar ao início"></a></div></header>
 <main><p id="status" role="status">Validando identidade e habilitações...</p><div id="panel" hidden><div class="card"><h2 id="name" hidden>Perfil Gestor</h2><div id="fsjGestorPessoaTopo" hidden></div><div id="inicioGestor"><div id="tvTop"></div><div id="numeroLinks" class="grid" style="margin:9px 0"></div><div id="buttons" class="grid"></div></div><section id="consulta" class="card" hidden><h2 id="consultaTitulo"></h2><div id="consultaConteudo"></div><button type="button" id="voltar" style="margin-top:12px">Voltar</button></section></div></div></main>
-<script src="../../../period-review.js?v=2"></script>
+<script src="../../../period-review.js?v=3"></script>
 <script>
 (async function(){
 'use strict';
@@ -85,7 +85,7 @@ for(const t of items){
   title.textContent=t.periodReview.code+' · '+FSJPeriodReview.range(t.periodReview);
   item.onclick=()=>FSJPeriodReview.calendar(t.periodReview,mayApprove?requestPeriod:null,p=>{
    pending=pending.filter(x=>x.periodReview!==p);paint(type,page);
-  });
+  },requestPeriod);
   list.appendChild(item);continue;
  }
  item.onclick=()=>{
@@ -104,7 +104,8 @@ for(const t of items){
    const parse=d=>new Date(d+'T00:00:00Z');
    const iso=d=>d.toISOString().slice(0,10);
    const add=(d,n)=>new Date(parse(d).getTime()+n*86400000).toISOString().slice(0,10);
-   const first=add(created,(8-parse(created).getUTCDay())%7||7);
+   const weekday=parse(created).getUTCDay();
+   const first=add(created,frequency==='semanal'?7-weekday:((8-weekday)%7||7));
    const today=local.format(new Date());
    let periodIndex=today>=first?Math.floor((parse(today)-parse(first))/(days*86400000)):0;
    const calendar=document.createElement('div');
@@ -122,18 +123,30 @@ for(const t of items){
     const beforeStart=periodIndex<0,completed=!beforeStart&&valid.length>0,expired=!beforeStart&&end<today;
     const executions=new Set(valid.map(r=>r.dia));
     const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px';
-    for(const name of ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom']){const head=document.createElement('span');head.textContent=name;head.style.cssText='font-size:11px;text-align:center';grid.appendChild(head)}
-    const firstOffset=(parse(start).getUTCDay()+6)%7;
+    for(const name of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']){const head=document.createElement('span');head.textContent=name;head.style.cssText='font-size:11px;text-align:center';grid.appendChild(head)}
+    const firstOffset=parse(start).getUTCDay();
     for(let i=0;i<firstOffset;i++)grid.appendChild(document.createElement('span'));
     for(let i=0;i<days;i++){
      const date=add(start,i),registered=date===created,executed=!beforeStart&&executions.has(date);
-     const cell=document.createElement('span');cell.textContent=String(parse(date).getUTCDate());cell.title=fmt(date)+(registered?' — Data de cadastro da tarefa':executed?' — Executada':completed?' — Período cumprido':expired?' — Não cumprida':' — Aguardando');
-     cell.style.cssText='display:flex;align-items:center;justify-content:center;min-height:36px;border-radius:7px;font-weight:700;font-size:13px;background:'+(registered?'#111111':beforeStart?'#e2e2e2':executed?'#17663d':completed?'#dbeafe':expired?'#b91c1c':'#bde7c9')+';color:'+(registered?'#ffffff':beforeStart?'#666':executed||expired?'white':completed?'#185aa0':'#174b30');
+     const cell=document.createElement('span');
+     const state=registered?'registered':beforeStart?'outside':executed?'execution':completed?'covered':expired?'late':'active';
+     cell.dataset.day=date;cell.dataset.state=state;
+     FSJPeriodReview.display(cell,date,parse(date).getUTCDate(),state);
      grid.appendChild(cell);
     }
     calendar.appendChild(grid);
-    const note=document.createElement('p');note.style.cssText='font-size:12px;margin:9px 0';note.textContent=beforeStart?'Preto: data do cadastro da tarefa. Antes do primeiro período obrigatório, não há atraso.':completed?'Período cumprido. Verde: execução; azul: demais dias bloqueados.':expired?'Período vencido sem execução registrada.':'Período em andamento, aguardando execução.';
+    const note=document.createElement('p');note.style.cssText='font-size:12px;margin:9px 0';note.textContent=FSJPeriodReview.legend;
     calendar.appendChild(note);
+    const pessoa=chosen||(t.funcionario_ids?.length===1?t.funcionario_ids[0]:'');
+    if(!pessoa){note.textContent+=' Selecione um funcionário para consultar as folgas.';return}
+    const months=new Set([...grid.querySelectorAll('[data-day]')].map(c=>c.dataset.day.slice(0,7)));
+    for(const mes of months)requestPeriod({action:'calendario',pessoa,mes}).then(data=>{
+     const off=FSJPeriodReview.marks(data);
+     for(const cell of grid.querySelectorAll('[data-day]')){
+      const d=cell.dataset.day;
+      if(off.has(d))FSJPeriodReview.display(cell,d,parse(d).getUTCDate(),cell.dataset.state,off.get(d));
+     }
+    }).catch(()=>{note.textContent='Folgas e feriados indisponíveis. '+FSJPeriodReview.legend});
    };
    renderPeriod();details.appendChild(calendar);
   }

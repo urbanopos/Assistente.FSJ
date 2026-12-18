@@ -59,10 +59,17 @@ test('diária fica em atraso em D+1 e o registro nesse dia regulariza a ocorrên
 test('no calendário semanal, D0 fica separado dos sete dias que mudam de cor',()=>{
  const window={};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../task-periods.js'),'utf8'),{window,Intl,Date});
- const helper=window.FSJTaskPeriods, period=helper.bounds('semanal','2026-11-01');
- const days=Array.from({length:8},(_,i)=>helper.offset(period.start,i));
- assert.equal(helper.state(period,days[0],'2026-11-09'),'');
- assert.equal(days.filter(day=>helper.state(period,day,'2026-11-08')==='active').length,7);
- assert.equal(days.filter(day=>helper.state(period,day,'2026-11-09')==='late').length,7);
- assert.equal(days.filter(day=>helper.state(period,day,'2026-11-09',{completed:true})==='done').length,7);
+ const helper=window.FSJTaskPeriods;
+ const period=helper.bounds('semanal','2026-11-01','2026-11-08');
+ assert.equal(period.start,'2026-11-08');
+ assert.equal(period.end,'2026-11-14');
+ const days=Array.from({length:7},(_,i)=>helper.offset(period.start,i));
+ assert.equal(helper.state(period,'2026-11-01','2026-11-08'),'');
+ assert.equal(helper.state(period,'2026-11-07','2026-11-08'),'');
+ assert.equal(days.filter(day=>helper.state(period,day,'2026-11-14')==='active').length,7);
+ assert.equal(days.filter(day=>helper.state(period,day,'2026-11-15')==='late').length,7);
+ assert.equal(days.filter(day=>helper.state(period,day,'2026-11-15',{completed:true})==='done').length,7);
+ const next=helper.bounds('semanal','2026-11-01','2026-11-15');
+ assert.equal(next.start,'2026-11-15');
+ assert.equal(next.end,'2026-11-21');
 });

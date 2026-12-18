@@ -11,13 +11,14 @@ test('Proprietário aprova um período, preservando a próxima conclusão',async
   for(const path of ['period-review.js','task-periods.js','celular/conclusoes-proprietario.js'])await page.addScriptTag({path});
   await page.addScriptTag({content:html.slice(html.indexOf('function fsjTarefaElegivelConsulta('),html.indexOf('/* Consulta celular do Proprietário: escolher executor'))});
   await page.evaluate(async()=>{
-   let items=['2026-11-29','2026-12-06'].map((inicio,i)=>({inicio,fim:i?'2026-12-12':'2026-12-05',root:'original',code:'Tar-000152',text:'Exemplo',task:'child',completion:String(i),executor:'p',completedAt:inicio}));
+   let items=['2026-11-29','2026-12-06'].map((inicio,i)=>({inicio,fim:i?'2026-12-12':'2026-12-05',root:'original',code:'Tar-000152',text:'Exemplo',task:'child',completion:String(i),executor:'p',completedAt:inicio+'T13:00:00Z'}));
    Object.assign(window,{currentPage:'tarefasPorSituacao',fsjOwnerVerified:true,fsjFonteOperacionalConfirmada:true,
     fsjResumoTipoSelecionado:'periodicas',fsjFiltroResumoSituacao:'Concluída',FSJ_PLATFORM:{platform:'celular'},
     S:{tasks:[{id:'child',frequency:'semanal',status:'Em aberto',personIds:['p'],text:'Exemplo'}],groups:[],people:[{id:'p',name:'Pessoa'}]},
     fsjTaskClass:()=>'',fsjPessoaAptaExecucao:()=>true,retornosDia:[],fsjDia:String,fsjDataHora:String,ids:t=>t.personIds,fsjFrequency:t=>t.frequency,
     confirm:()=>true,api:async(path,{body})=>{
      const b=JSON.parse(body);
+     if(b.action==='calendario')return {indisponiveis:[{dia:'2026-11-30',tipo:'leave'}],feriados:[{dia:'2026-12-05',nome:'Feriado de teste'}]};
      if(b.action==='pendentes')return {items};
      window.sent=b;items=items.filter(p=>p.completion!==b.completion);return {approved:true};
     }});
@@ -28,8 +29,15 @@ test('Proprietário aprova um período, preservando a próxima conclusão',async
   assert.equal(await cards.count(),2);
   assert.match(await cards.first().textContent(),/Tar-000152.*06\/12\/2026 a 12\/12\/2026/);
   await cards.last().locator('button').tap();
+  const cell=day=>page.locator('dialog button[title^="'+day+'"]');
+  assert.equal(await cell('29/11').evaluate(el=>el.style.backgroundColor),'rgb(22, 112, 68)');
+  assert.match(await cell('30/11').textContent(),/FOLGA/);
+  assert.match(await page.locator('dialog').textContent(),/Verde-escuro: dia da execução/);
   await page.locator('dialog').getByText('→',{exact:true}).filter({visible:true}).first().tap();
-  await page.locator('dialog button[title^="05/12"]').tap();
+  assert.match(await cell('05/12').textContent(),/FERIADO/);
+  assert.equal(await cell('01/12').evaluate(el=>el.style.backgroundColor),'rgb(219, 234, 254)');
+  assert.equal(await cell('05/12').evaluate(el=>el.style.backgroundColor),'rgb(249, 227, 169)');
+  await cell('05/12').tap();
   assert.equal(await page.locator('#kc').textContent(),'1');
   assert.equal(await page.evaluate(()=>window.sent.dia),'2026-12-05');
   assert.match(await cards.first().textContent(),/06\/12\/2026 a 12\/12\/2026/);
@@ -41,14 +49,17 @@ test('Executor vê cada dia aprovado bloqueado, inclusive na virada de mês',asy
   const page=await browser.newPage(devices['Pixel 5']);page.setDefaultTimeout(3000);
   await page.clock.install({time:new Date('2026-12-18T12:00:00Z')});
   await page.setContent('<div id="detail"></div><p id="message"></p>');
+  await page.addScriptTag({path:'period-review.js'});
   const s=read('responder.html');
   await page.addScriptTag({content:`
    const detail=document.getElementById('detail'),status=document.getElementById('message'), token='fake',endpoint='https://example.invalid/resposta-tarefa';
-   const post=async()=>({dias:[]});
+   const post=async()=>({dias:[],feriados:[{dia:'2026-12-03',nome:'Teste'}],indisponiveis:[{dia:'2026-12-04',tipo:'leave'}]});
    window.fetch=async()=>({ok:true,json:async()=>({approved:[{periodo_inicio:'2026-11-29',periodo_fim:'2026-12-05'}]})});
   `+s.slice(s.indexOf('async function fsjConsultarAprovacoes('),s.indexOf('\nasync function load()',s.indexOf('function fsjCalendarioExecutor(')))+"\nfsjCalendarioExecutor({periodicidade:'semanal'});"});
   const marked=page.locator('button[data-situacao=aprovado]:disabled');
   await marked.first().waitFor();assert.equal(await marked.count(),5);
+  await page.locator('button[title*="FERIADO"]').waitFor();
+  assert.equal(await marked.filter({hasText:'FOLGA'}).count(),1);
   await page.getByText('←',{exact:true}).click();
   assert.equal(await marked.count(),2);
   assert.match(await marked.first().innerText(),/Aprovado/);
@@ -67,7 +78,7 @@ test('Gestor consulta os períodos e só confirma com autorização do serviço'
     if(!r.url().includes('/functions/v1/'))return route.abort();
     const action=r.method()==='POST'?r.postDataJSON()?.action:null;
     if(action==='aprovar')writes++;
-    const json=action==='aprovar'?{approved:true}:action==='pendentes'?{edit,items:[{root:'r',inicio:'2026-11-29',fim:'2026-12-05',code:'Tar-000152',text:'Exemplo',completion:'c'}]}:r.url().endsWith('identidade')?{perfil:'Gestor',gestor_permissoes:{consulta:['Tarefas em Execução']}}:{registros:[],pessoas:[]};
+    const json=action==='calendario'?{indisponiveis:[{dia:'2026-11-30',tipo:'leave'}],feriados:[]}:action==='aprovar'?{approved:true}:action==='pendentes'?{edit,items:[{root:'r',inicio:'2026-11-29',fim:'2026-12-05',code:'Tar-000152',text:'Exemplo',completion:'c'}]}:r.url().endsWith('identidade')?{perfil:'Gestor',gestor_permissoes:{consulta:['Tarefas em Execução']}}:{registros:[],pessoas:[]};
     return route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}});
    });
    page.on('dialog',d=>d.accept());
@@ -76,6 +87,7 @@ test('Gestor consulta os períodos e só confirma com autorização do serviço'
    await page.getByText('Concluídas por período',{exact:true}).first().tap();
    await page.getByText(/Tar-000152/).first().tap();
    const day=page.locator('dialog button[title^="30/11"]');
+   assert.match(await day.textContent(),/FOLGA/);
    assert.equal(await day.isEnabled(),edit);
    if(edit){await day.tap();await page.locator('dialog').waitFor({state:'detached'})}
    assert.equal(writes,Number(edit));
