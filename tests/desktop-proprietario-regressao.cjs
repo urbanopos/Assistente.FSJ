@@ -517,18 +517,31 @@ test('Celular Proprietário ajusta as Concluídas à altura e mantém toda a seq
 test('Início Desktop Proprietário: execução e avisos dividem a última linha sem duplicar a consulta', async () => {
   const browser = await chromium.launch();
   try {
+    for (const wrapped of [false,true]) {
     const page = await browser.newPage({ viewport: { width: 1914, height: 912 } });
     const dashboard = index.match(/<div id="dashboard" class="grid">[^\n]+/)[0];
     await page.setContent('<!doctype html><html data-fsj-platform="desktop"><head>'+styles+'</head><body>'+dashboard+'</body></html>');
-    await page.evaluate(() => {
+    await page.evaluate((wrapped) => {
       const board=document.getElementById('dashboard');
+      let container=board;
+      if(wrapped){
+        const viewport=document.createElement('div');
+        viewport.className='fsj-page-viewport';
+        const flow=document.createElement('div');
+        flow.className='fsj-page-flow grid';
+        while(board.firstChild)flow.append(board.firstChild);
+        viewport.append(flow);
+        board.className='fsj-page-shell';
+        board.append(viewport);
+        container=flow;
+      }
       const b=document.createElement('button');
       b.id='fsjHomeReturnedCases';
       b.textContent='Avisos de devolução (1)';
       b.onclick=()=>window.consultaAberta=true;
-      board.append(b);
+      container.append(b);
       window.navTo=id=>window.destino=id;
-    });
+    },wrapped);
     const running=page.locator('#fsjHomeRunningTasksButton');
     const notices=page.locator('#fsjHomeAvisosDiagnosticoRow>button');
     const counted=page.locator('#fsjHomeReturnedCases');
@@ -549,6 +562,8 @@ test('Início Desktop Proprietário: execução e avisos dividem a última linha
     await page.evaluate(()=>{document.documentElement.dataset.fsjPlatform='celular';document.getElementById('fsjHomeReturnedCases').hidden=false});
     await page.setViewportSize({width:393,height:800});
     assert.equal(await counted.isVisible(),true,'A regra Desktop não pode ocultar o botão no Celular');
+    await page.close();
+    }
   } finally {
     await browser.close();
   }
