@@ -1147,3 +1147,10 @@ Os calendários de execução e conferência (Proprietário Desktop/Celular, Ges
 A divergência foi verificada na Armazenagem em dezembro, incluindo feriado trabalhado em 08/12 com compensação em 10/12 e feriado cadastrado apenas para outro executor. Testes automatizados com dados fictícios com o mesmo padrão de data comparam diretamente a grade oficial com a de tarefas, Desktop e Celular, diária e semanal; preservam clique de aprovação, folgas, férias, feriados e período posterior. Backup `backup/pre-calendario-folgas-executor-20261218-e262334`. Não modificar dados do banco. Aguardar homologação do Proprietário após publicação.
 
 Se a consulta adicional da agenda individual do executor falhar, manter a consulta/conclusão existentes segundo as dispensas efetivas do servidor, usar os últimos dados individuais recebidos quando disponíveis e informar que a agenda não pôde ser atualizada. A falha de leitura não autoriza conclusão em data dispensada nem aprovação indevida.
+
+
+## 18/12/2026 — Atalho Concluídas do Desktop Proprietário (`20261218-link-concluidas-desktop-01`)
+
+O número-link **Concluídas** do painel inicial do Proprietário Desktop passa a abrir **Tarefas em Execução**, situação **Concluída**, todas as categorias e responsáveis, página 1 e campo de número vazio. A lista usa a própria consulta operacional, que inclui tarefas concluídas individuais e de grupo e os períodos concluídos ainda não aprovados, sem incluir os períodos aprovados/arquivados. Permite abrir o calendário e as ações já existentes. O acesso normal pelo menu continua com Periódicas/Em aberto; o caminho do Celular e os demais atalhos não mudam. Sem alteração de registros, permissões, banco, layouts ou serviços.
+
+Teste de regressão com clique no link real, filtros residuais, tarefas de outro executor e de grupo, período aprovado ausente e preservação do caminho Celular. Backup de recuperação `backup/pre-link-concluidas-desktop-20261218-df63ca5` (base `df63ca580cc5e4b51c93dbeadf1f7236cf56ca91`); reverter somente este patch, sem restaurar dados. Atualização Web pelo mecanismo habitual; homologação na sessão real pendente do Proprietário.
