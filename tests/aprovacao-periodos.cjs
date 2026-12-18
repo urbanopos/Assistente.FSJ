@@ -83,3 +83,15 @@ test('Gestor consulta os períodos e só confirma com autorização do serviço'
   }
  }finally{await browser.close()}
 });
+test('Número inicial atravessa várias ocorrências sem renumerar os registros',async()=>{
+ const window={};
+ require('node:vm').runInNewContext(read('period-review.js'),{window,AbortSignal,fetch:async()=>({ok:true,json:async()=>({codes:[['Tar-266','Tar-152']]})})});
+ const series=new Map([['a','152'],['b','247','a'],['c','266','b']].map(([id,n,prev])=>[id,{id,periodicidade:'semanal',codigo_tarefa:'Tar-'+n,ocorrencia_anterior_id:prev}]));
+ const task=series.get('c');
+ assert.equal(window.FSJPeriodReview.original(task,series),'Tar-152');
+ assert.equal(window.FSJPeriodReview.original({...task,diaria:true},series),'Tar-266');
+ const cards=[{...task},{codigo_tarefa:'Tar-123'}];
+ await window.FSJPeriodReview.numbers(cards,'fake');
+ assert.deepEqual(cards.map(t=>t.codigo_tarefa),['Tar-152','Tar-123']);
+ assert.equal(task.codigo_tarefa,'Tar-266');
+});

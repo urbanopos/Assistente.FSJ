@@ -179,6 +179,7 @@
    if (data.perfil === 'Gestor' && informouGestor) FSJEspelho.guardarGestor(gestorToken);
    gestor.value = '';
    document.getElementById('credencial').open = false;
+   await window.FSJPeriodReview?.numbers(data.tarefas,token);
    render(data);
   } catch (error) {
    status.textContent = error.message || 'Consulta indisponível.';

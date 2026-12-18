@@ -52,5 +52,29 @@
   next.onclick=()=>{cursor.setUTCMonth(cursor.getUTCMonth()+1);draw()};
   draw();document.body.append(dialog);dialog.showModal();
  }
- window.FSJPeriodReview={calendar,key,range};
+ // A chave operacional permanece intacta. Somente a numeração exibida segue a série.
+ function original(task,map){
+  if(task.diaria||!['semanal','quinzenal','mensal','trimestral','semestral','anual'].includes(task.periodicidade))return task.codigo_tarefa;
+  const visited=new Set();
+  let row=task;
+  while(row?.ocorrencia_anterior_id){
+   if(visited.has(row.id))return task.codigo_tarefa;
+   visited.add(row.id);
+   row=map.get(row.ocorrencia_anterior_id);
+  }
+  return row?.codigo_tarefa||task.codigo_tarefa;
+ }
+ async function numbers(tasks,token,action='numeros-quadro'){
+  if(!token||!tasks?.length)return;
+  try{
+   const response=await fetch('https://awrxnzbfrsaurzpunuko.supabase.co/functions/v1/fsj-aprovar-periodos',{
+    method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+    body:JSON.stringify({action,token}),signal:AbortSignal.timeout(5000)
+   });
+   if(!response.ok)return;
+   const codes=new Map((await response.json()).codes);
+   for(const t of tasks)if(codes.has(t.codigo_tarefa))t.codigo_tarefa=codes.get(t.codigo_tarefa);
+  }catch{ /* Uma falha de consulta não impede o acesso ao quadro. */ }
+ }
+ window.FSJPeriodReview={calendar,key,range,original,numbers};
 })();
