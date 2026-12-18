@@ -287,7 +287,7 @@ function fsjCalendarioExecutor(info){
  const [result,review,personal]=await Promise.all([
   post({action:'calendar',token,mes:year+'-'+String(month+1).padStart(2,'0')}),
   daily||typeof fsjConsultarAprovacoes!=='function'?null:fsjConsultarAprovacoes().catch(()=>null),
-  post({action:'folgas-consulta',token})
+  post({action:'folgas-consulta',token}).catch(()=>null)
  ]);
  if(request!==requestSequence||!host.isConnected)return;
  if(review){
@@ -296,8 +296,9 @@ function fsjCalendarioExecutor(info){
   const number=detail.querySelector('.task strong');
   if(number&&review.codigo)number.textContent=fsjResponseTaskNumber(review.codigo,frequency);
  }else if(!daily){help.textContent='Não foi possível atualizar as aprovações. Consulte novamente.'}
- if(!Array.isArray(personal?.folgas_datas))throw Error('Não foi possível consultar as folgas individuais.');
- info.marcasCalendario=window.FSJPeriodReview?FSJPeriodReview.marks({...result,folgas_datas:personal.folgas_datas,folgas_motivos:personal.folgas_motivos}):new Map();
+ const personalCalendar=Array.isArray(personal?.folgas_datas)?personal:Array.isArray(info.folgas_calendario)?{folgas_datas:info.folgas_calendario,folgas_motivos:info.motivos_folgas}:{};
+ if(!Array.isArray(personal?.folgas_datas))help.textContent+=' Agenda individual temporariamente indisponível; exibindo os últimos dados recebidos e as dispensas do servidor.';
+ info.marcasCalendario=window.FSJPeriodReview?FSJPeriodReview.marks({...result,...personalCalendar}):new Map();
  period=result.periodo||null;periodLabel.hidden=daily||!period?.inicio||!period?.fim;if(!periodLabel.hidden)periodLabel.textContent='Período de execução: '+dateBR(period.inicio)+' a '+dateBR(period.fim);monthLoaded=true;byDay.clear();for(const x of result.dias||[])byDay.set(x.dia,x.situacao);calendarOffs=new Map((result.indisponiveis||[]).map(x=>[x.dia,x]));const eligible=[...byDay.keys()].filter(d=>byDay.get(d)!=='registro'&&d<=recife&&(!daily||(!unavailable.has(d)&&!calendarOffs.has(d))));const doneCount=eligible.filter(d=>byDay.get(d)==='cumprida').length;summary.textContent='Realizados / disponíveis: '+doneCount+' / '+eligible.length+' ('+(eligible.length?(100*doneCount/eligible.length).toFixed(1):'0')+'%)';draw();}catch(e){if(request===requestSequence)status.textContent=e.message||'Falha ao consultar calendário';}}
  const bar=document.createElement('div');bar.style.cssText='display:flex;align-items:center;gap:12px;margin:8px 0';
  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px';
