@@ -568,3 +568,97 @@ test('Início Desktop Proprietário: execução e avisos dividem a última linha
     await browser.close();
   }
 });
+
+test('Link Concluídas do Desktop Proprietário consulta Tarefas em Execução sem filtros residuais', async () => {
+  const browser = await chromium.launch();
+  try {
+    for (const desktop of [true, false]) {
+      const page = await browser.newPage({ viewport: desktop ? { width: 1440, height: 900 } : { width: 393, height: 800 }, isMobile: !desktop });
+      page.setDefaultTimeout(5000);
+      await page.route('**/*', route => route.abort());
+      const dashboardLink = index.match(/<a\b[^>]*aria-label="Ver tarefas concluídas"[^>]*>[\s\S]*?<\/a>/)[0];
+      await page.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><style>.hidden{display:none}</style><main><div id="gestor"><div id="dashboard">'+dashboardLink+'</div><div id="tarefasPorSituacao" class="hidden"></div><div id="demandas" class="hidden">Minhas Tarefas</div>'+executionPanel+'</div></main>');
+      await page.evaluate(desktop => {
+        const items = [
+          { root:'s', task:'s', code:'Tar-142', inicio:'2026-12-06', fim:'2026-12-12', completion:'c1', executor:'carlos', completedAt:'2026-12-10T12:00:00Z' },
+          { root:'m', task:'m', code:'Tar-143', inicio:'2026-11-18', fim:'2026-12-17', completion:'c2', executor:'carlos', completedAt:'2026-12-11T12:00:00Z' }
+        ];
+        const task = (id, code, frequency, status, personIds, groupId='') => ({id,code,frequency,status,personIds,groupId,text:'Tarefa '+id, priority:'normal',created:'2026-11-18'});
+        Object.assign(window,{
+          FSJ_PLATFORM:{platform:desktop?'desktop':'celular'},
+          fsjOwnerVerified:true,fsjPainelPronto:true,fsjFonteOperacionalConfirmada:true,fsjNavSequence:0,currentPage:'dashboard',
+          fsjTemposExecucoes:[],ids:t=>t.personIds,names:t=>t.personIds.join(', '),fsjFrequency:t=>t.frequency,
+          fsjFrequencyLabel:t=>t.frequency,fsjTarefaPeriodica:t=>t.frequency!=='pontual',fsjDataHora:String,
+          fsjPessoaAptaExecucao:p=>p.active===true,fsjOpenTaskDetails:()=>{},fsjCompactOwnerPersonSelector:()=>{},
+          fsjNavToShow(id){
+            window.currentPage=id;
+            document.querySelectorAll('#gestor > div').forEach(v=>v.classList.toggle('hidden',v.id!==id));
+            if(id==='tarefasEmExecucao')fsjRenderTarefasEmExecucao();
+            if(id==='tarefasPorSituacao')fsjRenderTarefasPorSituacao();
+          },
+          fsjRenderTarefasPorSituacao(){window.resumo=window.fsjFiltroResumoSituacao;},
+          async fsjAtualizarRetornos(){await fsjConsultarPendencias();},
+          api:async()=>({items}),
+          S:{
+            people:[{id:'owner',name:'Proprietário',active:true},{id:'carlos',name:'Carlos',active:true}],
+            groups:[{id:'g',name:'Grupo de teste',members:['carlos']}],
+            tasks:[
+              task('s','Tar-142','semanal','Em aberto',['carlos']),
+              task('m','Tar-143','mensal','Em aberto',['carlos'],'g'),
+              task('p','Tar-144','pontual','Concluída',['owner']),
+              task('a','Tar-145','semanal','Concluída',['carlos']), // período aprovado, ausente dos pendentes
+              task('o','Tar-146','pontual','Em aberto',['carlos']),
+              task('x','Tar-147','pontual','Arquivado',['carlos'])
+            ]
+          }
+        });
+      }, desktop);
+      await page.addScriptTag({path:path.join(root,'period-review.js')});
+      await page.addScriptTag({content:application+'\n'+sourceBetween('async function abrirDemandasSituacao(', 'let fsjExecucoes=')+'\n'+sourceBetween('function fsjTarefaElegivelConsulta(', 'function fsjRenderTarefasPorSituacao(')});
+      const link=page.getByRole('link',{name:'Ver tarefas concluídas'});
+      await page.evaluate(()=>fsjConsultarPendencias());
+      assert.equal(await link.textContent(),'3');
+      await link.click();
+      await page.waitForFunction(()=>currentPage===(FSJ_PLATFORM.platform==='desktop'?'tarefasEmExecucao':'tarefasPorSituacao'));
+      if(desktop){
+        const list=page.locator('#fsjExecucaoLista');
+        const status=page.locator('#fsjExecucaoStatus');
+        const number=page.locator('#fsjExecucaoNumero');
+        const person=page.locator('#fsjArquivoPessoa');
+        const cards=list.locator('article');
+        const expected=['Tarefa m','Tarefa p','Tarefa s'];
+        const check=async()=>{
+          assert.equal(await status.inputValue(),'Concluída');
+          assert.equal(await number.inputValue(),'');
+          assert.equal(await person.inputValue(),'');
+          assert.equal(await page.locator('#fsjExecucaoCategorias [aria-pressed="true"]').count(),0);
+          assert.equal(await page.locator('#fsjExecucaoPaginador strong').textContent(),'1 / 2');
+          assert.equal(await page.locator('#demandas').isVisible(),false);
+          assert.equal(await page.locator('#tarefasPorSituacao').isVisible(),false);
+          assert.equal(await page.locator('#tarefasEmExecucao').isVisible(),true);
+          const labels=await cards.locator('.fsj-task-number').allTextContents();
+          assert.deepEqual(labels.map(s=>s.match(/Tarefa [a-z]/)[0]).sort(),expected);
+        };
+        await check();
+        // Simula o uso anterior: página 2, seleção de pessoa/categoria e busca por número.
+        await page.locator('#fsjExecucaoPaginador').getByRole('button',{name:'→'}).click();
+        await person.selectOption('owner');
+        await page.getByRole('button',{name:'Tarefas Pontuais',exact:true}).click();
+        await number.fill('146');
+        await page.evaluate(()=>navTo('dashboard'));
+        await link.click();
+        await page.waitForFunction(()=>currentPage==='tarefasEmExecucao'&&document.getElementById('fsjExecucaoStatus')?.value==='Concluída');
+        await check();
+        await page.evaluate(()=>fsjConsultarPendencias());
+        await check();
+      }else{
+        // O caminho já homologado do Celular não é alterado por esta correção Desktop.
+        assert.equal(await page.evaluate(()=>window.resumo),'Concluída');
+        assert.equal(await page.locator('#tarefasPorSituacao').isVisible(),true);
+      }
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
