@@ -53,3 +53,9 @@ Para abrir, use **Consultar espelho do executor** no acesso individual ou na tel
 Se a sessão do Proprietário vencer, o espelho tenta renová-la. Quando for preciso entrar novamente, use **Reabrir sessão do Proprietário**. Ao voltar à aba do espelho, a consulta retoma com o link que ficou preenchido.
 
 Para futuras edições, adote a versão homologada como base. O quadro é `quadro.html`, em modo de consulta pelo espelho. A página de acesso é `espelho-executor.html` e a autorização usa a ação `espelho` do serviço `resposta-tarefa` v53. O histórico Git conserva a implementação homologada para recuperação.
+
+## Aviso de jornada no celular — 20261218-01
+
+O aviso bege de descanso nos índices de Executor e Supervisor mostra a jornada da pessoa ativa vinculada ao link, inclusive na visualização pelo espelho. A função fsj-index-identidade v4 aceita incluir_jornada e consulta início, saída para almoço, retorno e fim no cadastro. Sem intervalo registrado, informa início e fim. Dados incompletos deixam somente a mensagem de descanso e TV. A informação não altera a autorização, os períodos de bloqueio ou a TV FSJ.
+
+Publicação web com celular/layouts/jornada.js. Testes em tests/aviso-jornada-executor.cjs com dados simulados. Para recuperar, restaure as telas da revisão 836c6cb antes de retornar a função à versão 3. Aguarda validação do Proprietário.

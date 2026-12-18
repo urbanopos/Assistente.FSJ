@@ -1070,3 +1070,9 @@ Na versão 20261217-seletores-proprietario-02, a janela sempre abre na primeira 
 Desktop e celular usam o estado ativo do cadastro para incluir pessoas nas listas, inclusive quando a titularidade é confirmada depois de carregar os dados. As restrições específicas de cada campo continuam valendo. O filtro usa o identificador, preserva homônimos ativos e mantém os registros históricos. O celular conserva a janela paginada. Em Tarefas em Execução, a lista acompanha a chegada das atribuições de supervisão e recupera categoria e situação ao voltar da edição.
 
 Verifique com dados fictícios em tests/seletores-proprietario.cjs e tests/automatic-update-contract.cjs. Atualização web automática, sem mudança de permissões ou banco. Para recuperação, reverter o commit da correção sobre a referência 4ea9d98. Homologada pelo Proprietário em Desktop e Celular, versão do commit `11c639d`.
+
+## Aviso de jornada no celular — 20261218-01
+
+O aviso bege de descanso nos índices de Executor e Supervisor mostra a jornada da pessoa ativa vinculada ao link, inclusive na visualização pelo espelho. A função fsj-index-identidade v4 aceita incluir_jornada e consulta início, saída para almoço, retorno e fim no cadastro. Sem intervalo registrado, informa início e fim. Dados incompletos deixam somente a mensagem de descanso e TV. A informação não altera a autorização, os períodos de bloqueio ou a TV FSJ.
+
+Publicação web com celular/layouts/jornada.js. Testes em tests/aviso-jornada-executor.cjs com dados simulados. Para recuperar, restaure as telas da revisão 836c6cb antes de retornar a função à versão 3. Aguarda validação do Proprietário.
