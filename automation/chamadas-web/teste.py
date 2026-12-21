@@ -92,6 +92,24 @@ with sync_playwright() as pw:
     assert not blocked.is_visible('#content')
     a=page('gestor',380)
     b=page('executor',1280)
+    def above(tab):
+        return tab.evaluate("""() => {
+            const button=document.querySelector('#content summary');
+            const title=document.querySelector('#fsjLibraryTitle');
+            return title.textContent==='Selecione uma pasta' &&
+                button.getBoundingClientRect().bottom<=title.getBoundingClientRect().top;
+        }""")
+    for tab in (a,b):
+        tab.wait_for_selector('#content')
+    assert above(a) and not above(b)
+    b.set_viewport_size(dict(width=390,height=844))
+    b.wait_for_selector('#content + #library')
+    assert above(b)
+    b.set_viewport_size(dict(width=1280,height=820))
+    b.wait_for_selector('#library + #content')
+    assert not above(b)
+    assert b.locator('#content').count()==1
+    print('OK posição celular e desktop')
     a.click('summary')
     assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
     a.check('[value="p:executor"]')

@@ -72,6 +72,17 @@ PROXY = '''
             return self.reply(503, {'error':'Serviço de chamadas indisponível.'})
 
 '''
+MOBILE = """
+// A biblioteca usa paginação também no desktop. A posição segue o modo celular.
+function positionViewerCalls() {
+  const panel = get('content');
+  const target = fsjMobileDevice || fsjMobileLibrary.matches ? fsjLibrary : get('logout');
+  if (panel.nextElementSibling !== target) target.before(panel);
+}
+positionViewerCalls();
+fsjMobileLibrary.addEventListener('change', positionViewerCalls);
+"""
+
 def build(base):
     manifest=(base/'SHA256SUMS').read_bytes()
     if hashlib.sha256(manifest).hexdigest()!=MANIFEST:
@@ -116,6 +127,7 @@ def build(base):
     js=viewer_js(src['reserva/static/calls.js'])
     app=src['espectador/tv.js'].replace('tv.hidden = false;', 'tv.hidden = false;\n  startViewerCalls();')
     app=app.replace("await api('sair', {});","stopViewerCalls();\n    await api('sair', {});")
+    app=app.replace('const fsjFolderList =', MOBILE+'const fsjFolderList =')
     return {'reserva/server.py':server,'espectador/espectador.py':tv,'espectador/tv.css':css,
             'espectador/index.html':page,'espectador/tv.js':app+'\n;'+js}
 
@@ -197,6 +209,10 @@ def deploy(base,reserva,viewer,revert=False):
             raise SystemExit('Destino inválido: '+str(dest))
         actual=dest.read_bytes()
         if actual==new:continue
+        if name=='espectador/tv.js':
+            previous=code.replace(MOBILE,'').encode()
+            if actual==previous:
+                old=previous
         if actual!=old:raise SystemExit('Versão divergente: '+str(dest))
         changes.append((dest,old,new,dest.stat().st_mode & 0o777))
     key=reserva/'dados/chamadas-web.key'
@@ -216,7 +232,26 @@ def deploy(base,reserva,viewer,revert=False):
         raise
     print(len(done),'arquivos atualizados. Nenhum serviço reiniciado.')
 
+def position_only(base,viewer,undo=False):
+    target=viewer/'tv.js'
+    current=build(base)['espectador/tv.js']
+    previous=current.replace(MOBILE,'')
+    old,new=(current,previous) if undo else (previous,current)
+    if target.is_symlink() or target.resolve().is_relative_to(base.resolve()):
+        raise SystemExit('Destino inválido')
+    data=target.read_bytes()
+    if data==new.encode():
+        print('Posição já atualizada.')
+        return
+    if data!=old.encode():
+        raise SystemExit('tv.js divergente. Nenhum arquivo alterado.')
+    atomic(target,new.encode(),target.stat().st_mode & 0o777)
+    print('Posição atualizada em tv.js. Nenhum serviço reiniciado.')
+
 if __name__=='__main__':
+    if len(sys.argv)==2 and sys.argv[1] in ('posicao','desfazer-posicao'):
+        position_only(BACKUP,Path.home()/'.local/share/fsj-tv-espectador',sys.argv[1]=='desfazer-posicao')
+        sys.exit(0)
     if len(sys.argv)!=1 and not (len(sys.argv)==4 and sys.argv[1] in ('aplicar','reverter')):
         raise SystemExit('Uso: python3 integrar.py [aplicar|reverter DIR_RESERVA DIR_ESPECTADOR]')
     if len(sys.argv)==4 and sys.argv[1] in ('aplicar','reverter'):

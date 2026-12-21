@@ -1,8 +1,12 @@
 # Chamadas web para homologação
 
-A versão usa o botão TV FSJ já existente. Abaixo da biblioteca, a sessão autorizada ganha a seção recolhida **Chamadas de vídeo e voz**. Mantenha a TV aberta para receber convites. A captura só começa após iniciar ou atender. O painel reaproveita o formulário e o WebRTC do Proprietário. O gravador e o envio de gravações ficam fora do código gerado para os demais perfis.
+A versão usa o botão TV FSJ já existente. A seção recolhida **Chamadas de vídeo e voz** aparece acima de **Selecione uma pasta** no celular e abaixo da biblioteca no desktop. A posição é comum aos perfis autorizados da tela Espectador, inclusive Executor e Gestor. O modo celular considera a identificação móvel do navegador ou largura de até 850 px. Mantenha a TV aberta para receber convites. A captura só começa após iniciar ou atender. O painel reaproveita o formulário e o WebRTC do Proprietário. O gravador e o envio de gravações ficam fora do código gerado para os demais perfis.
 
 O gerador confere o manifesto e os 13 arquivos de 20/12/2026. Produz cinco arquivos modificados. Permanecem intactos o código do painel do Proprietário, o CallHub, o proxy do Proprietário, os cadastros, os serviços de tarefas e as configurações de rede. O servidor recebe ações delimitadas pelo canal local assinado, com a identidade da sessão, verifica o cadastro ativo e a autorização videos_chamadas e compartilha as salas existentes. A permissão de câmera e microfone fica limitada à própria origem da página /espectador.
+
+## Atualização de posição sobre a versão dfd2a29
+
+Como urbano, execute `python3 integrar.py posicao` para alterar somente tv.js. A operação verifica a versão anterior e o backup. Para restaurar somente a posição anterior execute `python3 integrar.py desfazer-posicao`. Abra a TV novamente após concluir qualquer chamada em andamento. Nenhuma reinicialização é necessária.
 
 ## Preparação no Debian
 
