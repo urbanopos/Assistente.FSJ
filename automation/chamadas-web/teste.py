@@ -73,6 +73,38 @@ assert room['owner']=='p:executor'
 assert s.CALLS.post(owner,'join',dict(room=room['id']))
 post('executor','end',dict(room=room['id']))
 print('OK acesso, convites, bloqueio de gravação, interoperabilidade com Proprietário')
+# Com dois, qualquer saída fecha ambos. Em grupo, contam apenas os conectados.
+for participants in (2,3,4):
+    for first in range(participants):
+        users=[owner]+[s.authorized_call_account('p:'+i) for i in ('gestor','executor','visitante')]
+        hub=s.CALLS
+        rid=hub.post(owner,'create',dict(participants=[u['id'] for u in users[1:]]))['call']['id']
+        peers=users[:participants]
+        tokens={u['id']:hub.post(u,'join',dict(room=rid))['nonce'] for u in peers}
+        def send(u,action,**kwargs):
+            return hub.post(u,action,dict(room=rid,nonce=tokens[u['id']],**kwargs))
+        send(owner,'record',recording=True)
+        gone=peers.pop(first)
+        send(gone,'leave')
+        assert not hub.list(gone)['calls']
+        if participants>2:
+            for u in peers:
+                current=send(u,'poll')['call']
+                assert sum(m['present'] for m in current['members'])==participants-1
+                assert current['recording']==(first!=0)
+            send(peers[0],'signal',to=peers[1]['id'],signal=dict(type='offer',sdp='test'))
+            assert send(peers[1],'poll')['events'][0]['from']==peers[0]['id']
+            if not first:
+                try:send(peers[0],'record',recording=True)
+                except s.CallError as err:assert err.status==403
+                else:raise AssertionError('Gravação transferida')
+            while len(peers)>1:send(peers.pop(0),'leave')
+        assert rid not in hub.rooms
+        try:send(peers[0],'poll')
+        except s.CallError as err:assert err.status==410
+        else:raise AssertionError('Sala vazia não encerrada')
+print('OK 9 combinações de saída, incluindo iniciador, com 2 a 4 participantes')
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--no-sandbox'])
     errors=[]
@@ -83,6 +115,15 @@ with sync_playwright() as pw:
         tab.set_default_timeout(12000)
         tab.add_init_script("""window.pcs=[];window.RTCPeerConnection=class extends RTCPeerConnection{constructor(c){super(c);pcs.push(this)}}""")
         tab.on('pageerror',lambda err: (print(err),errors.append(str(err))))
+        tab.add_init_script('''window.rings=[];
+        window.AudioContext=class extends AudioContext{
+          createOscillator(){
+            const node=super.createOscillator();
+            const start=node.start.bind(node);
+            node.start=(...args)=>{rings.push([node.frequency.value,this.state]);return start(...args)};
+            return node;
+          }
+        }''')
         tab.goto(url+'/espectador')
         tab.wait_for_selector('#tv')
         assert not tab.query_selector('#callRecord,#recordSave')
@@ -110,11 +151,25 @@ with sync_playwright() as pw:
     assert not above(b)
     assert b.locator('#content').count()==1
     print('OK posição celular e desktop')
+    b.set_viewport_size(dict(width=390,height=844))
+    b.wait_for_selector('#content + #library')
+    b.click('summary')
+    b.click('summary')
     a.click('summary')
     assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
     a.check('[value="p:executor"]')
     a.click('#callStart')
+    b.wait_for_selector('#fsjIncomingAccept')
+    b.wait_for_timeout(3700)
+    assert b.evaluate("rings.filter(([hz,state])=>hz===880&&state==='running').length>=4")
     b.click('#fsjIncomingAccept')
+    for t in (a,b):
+        t.wait_for_selector('#fsjCallPage #callLive')
+        assert t.url.endswith('#chamada')
+        assert not t.is_visible('#library') and not t.is_visible('#poster')
+        assert t.is_visible('#callMic') and t.is_visible('#callLeave')
+    print('OK toque repetido em contexto ativo e tela separada')
+    count=b.evaluate('rings.length')
     for t in (a,b):
         for attempt in range(60):
             if t.evaluate("""pcs.length===1 && pcs[0].remoteDescription!==null &&
@@ -131,18 +186,28 @@ with sync_playwright() as pw:
                 t.wait_for_timeout(250)
             else:raise AssertionError('Vídeo remoto indisponível')
         print('OK vídeo bilateral')
+    b.wait_for_timeout(3600)
+    assert b.evaluate('rings.length')==count
     a.click('#callMic')
     a.click('#callCamera')
     b.evaluate("window.tracks=document.querySelector('#callGrid video').srcObject.getTracks()")
     people[1]['videos_chamadas']=False
     snapshot()
-    b.wait_for_selector('#content',state='hidden')
+    b.wait_for_selector('#content[hidden]',state='attached')
+    b.wait_for_selector('#library')
     assert b.evaluate("tracks.every(t=>t.readyState==='ended')")
-    a.click('#callEnd')
-    a.wait_for_selector('#callLive',state='hidden')
+    a.wait_for_selector('#library')
+    assert a.is_visible('#library') and b.is_visible('#library')
     a.click('#callRefresh')
     a.wait_for_selector('[value="p:executor"]',state='detached')
     c=page('visitante',390)
+    c.wait_for_selector('#content')
+    if c.is_visible('#fsjEnableCallSound'):
+        c.click('#fsjEnableCallSound')
+        c.wait_for_selector('#fsjEnableCallSound',state='hidden')
+        c.wait_for_timeout(950)
+        assert c.evaluate('rings.length')>=4
+        print('OK liberação do som por toque')
     a.select_option('#callMode','audio')
     a.check('[value="p:visitante"]')
     a.click('#callStart')
@@ -152,9 +217,40 @@ with sync_playwright() as pw:
         a.wait_for_timeout(150)
     assert not a.is_visible('#callCamera')
     assert all('p:visitante' not in r['invited'] for r in s.CALLS.rooms.values())
-    a.click('#callEnd')
+    a.click('#callLeave')
     a.wait_for_selector('#callLive',state='hidden')
     print('OK voz, recusa e atualização da lista')
+    a.click('#callStart')
+    c.click('#fsjIncomingAccept')
+    c.wait_for_selector('#fsjCallPage #callLive')
+    assert not c.is_visible('#callCamera')
+    c.go_back()
+    c.wait_for_selector('#library')
+    assert not c.is_visible('#callLive')
+    a.wait_for_selector('#library')
+    print('OK voltar à biblioteca pelo navegador')
+    people[1]['videos_chamadas']=True
+    snapshot()
+    b.reload()
+    b.wait_for_selector('#content')
+    a.click('#callRefresh')
+    a.check('[value="p:executor"]')
+    a.check('[value="p:visitante"]')
+    a.click('#callStart')
+    b.click('#fsjIncomingAccept')
+    b.wait_for_selector('#fsjCallPage #callLive')
+    c.click('#fsjIncomingAccept')
+    c.wait_for_selector('#fsjCallPage #callLive')
+    a.click('#callLeave')
+    a.wait_for_selector('#library')
+    b.wait_for_timeout(2000)
+    assert b.is_visible('#callLive') and c.is_visible('#callLive')
+    assert len(next(iter(s.CALLS.rooms.values()))['peers'])==2
+    b.click('#callLeave')
+    c.wait_for_selector('#library')
+    b.wait_for_selector('#library')
+    assert not s.CALLS.rooms
+    print('OK três navegadores, saída do iniciador e desligamento final em dupla')
     assert not errors
     browser.close()
 print('OK revogação, liberação de mídia e encerramento')

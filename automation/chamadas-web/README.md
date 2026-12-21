@@ -2,7 +2,19 @@
 
 A versão usa o botão TV FSJ já existente. A seção recolhida **Chamadas de vídeo e voz** aparece acima de **Selecione uma pasta** no celular e abaixo da biblioteca no desktop. A posição é comum aos perfis autorizados da tela Espectador, inclusive Executor e Gestor. O modo celular considera a identificação móvel do navegador ou largura de até 850 px. Mantenha a TV aberta para receber convites. A captura só começa após iniciar ou atender. O painel reaproveita o formulário e o WebRTC do Proprietário. O gravador e o envio de gravações ficam fora do código gerado para os demais perfis.
 
-O gerador confere o manifesto e os 13 arquivos de 20/12/2026. Produz cinco arquivos modificados. Permanecem intactos o código do painel do Proprietário, o CallHub, o proxy do Proprietário, os cadastros, os serviços de tarefas e as configurações de rede. O servidor recebe ações delimitadas pelo canal local assinado, com a identidade da sessão, verifica o cadastro ativo e a autorização videos_chamadas e compartilha as salas existentes. A permissão de câmera e microfone fica limitada à própria origem da página /espectador.
+O gerador confere o manifesto e os 13 arquivos de 20/12/2026. Produz seis arquivos modificados. Permanecem intactos o código do painel do Proprietário, o proxy do Proprietário, os cadastros, os serviços de tarefas e as configurações de rede. O servidor recebe ações delimitadas pelo canal local assinado, com a identidade da sessão, verifica o cadastro ativo e a autorização videos_chamadas e compartilha as salas existentes. A permissão de câmera e microfone fica limitada à própria origem da página /espectador.
+
+## Toque, tela da chamada e saída em grupo
+
+Na instalação que já recebeu a posição móvel de 5b41d64, execute como urbano, sem chamadas ou sessões de TV em andamento, usando o novo script salvo como toque.py.
+
+    python3 toque.py toque && systemctl --user restart fsj-reserva.service
+
+A atualização troca apenas tv.js e calls.py. O Espectador lê tv.js a cada abertura. Para voltar à versão 5b41d64 use `python3 toque.py desfazer-toque && systemctl --user restart fsj-reserva.service`. Mantenha a cópia original do backup.
+
+Com a página do espectador aberta e visível, toque em **Ativar toque de chamadas** se o navegador bloquear o áudio automático. Confira o sinal de teste e o volume de mídia. O toque do convite dura até 45 segundos e para ao atender ou recusar. Não há garantia de toque em segundo plano, com a tela bloqueada ou com a TV fechada.
+
+Ao entrar na chamada, a tela #chamada substitui a TV na mesma aba. Finalizar ou voltar encerra a participação local. Contam apenas participantes conectados. Em dupla a sala fecha para ambos. Em grupo os demais continuam, mesmo se o iniciador sair. A gravação do iniciador cessa quando ele sai. A ação explícita **Finalizar para todos** do Proprietário que iniciou a sala continua distinta de **Finalizar**. Nenhum privilégio é transferido.
 
 ## Atualização de posição sobre a versão dfd2a29
 
@@ -29,7 +41,7 @@ Use uma instância separada ou uma janela sem chamadas, sessões de TV, envios o
     sudo systemctl restart "${UNIDADE_RESERVA:?}" "${UNIDADE_ESPECTADOR:?}" &&
     systemctl is-active "$UNIDADE_RESERVA" "$UNIDADE_ESPECTADOR"
 
-Entre novamente pelo botão TV FSJ. Os arquivos da tela são servidos sem cache. Nenhum APK é necessário. Para reverter na mesma janela, restaure os cinco arquivos e reinicie as mesmas unidades. A chave local fica inativa após a reversão.
+Entre novamente pelo botão TV FSJ. Os arquivos da tela são servidos sem cache. Nenhum APK é necessário. Para reverter na mesma janela, restaure os seis arquivos e reinicie as mesmas unidades. A chave local fica inativa após a reversão.
 
     python3 integrar.py reverter "${RESERVA:?}" "${ESPECTADOR:?}" &&
     sudo systemctl restart "${UNIDADE_RESERVA:?}" "${UNIDADE_ESPECTADOR:?}"

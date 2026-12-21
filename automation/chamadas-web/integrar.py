@@ -83,7 +83,183 @@ positionViewerCalls();
 fsjMobileLibrary.addEventListener('change', positionViewerCalls);
 """
 
-def build(base):
+# A página de chamada mantém os elementos de mídia e a sessão na mesma aba.
+CALL_SCREEN = """
+const tvPage=$('tv').closest('main');
+const livePage=document.createElement('main');
+livePage.id='fsjCallPage';
+livePage.hidden=true;
+livePage.setAttribute('aria-labelledby','callTitleLive');
+tvPage.after(livePage);
+const originalTitle=document.title;
+const anchor=document.createComment('posição dos controles de chamada');
+$('callLive').before(anchor);
+livePage.append($('callLive'));
+let oldScroll=0;
+function restoreTV(){
+ if(livePage.hidden)return;
+ livePage.hidden=true;
+ anchor.after($('callStatus'));
+ tvPage.hidden=false;
+ document.title=originalTitle;
+ if(history.state?.fsjLive)history.back();
+ window.scrollTo(0,oldScroll);
+}
+document.addEventListener('fsj:call-joined',()=>{
+ if(!$('screen').hidden)home();
+ oldScroll=window.scrollY;
+ livePage.append($('callStatus'));
+ tvPage.hidden=true;
+ livePage.hidden=false;
+ document.title=room.mode==='audio'?'Chamada de voz — FSJ':'Videochamada — FSJ';
+ try{history.pushState({fsjLive:true},'', '#chamada');}catch{}
+ $('callTitleLive').tabIndex=-1;
+ $('callTitleLive').focus();
+ window.scrollTo(0,0);
+});
+window.addEventListener('popstate',()=>{
+ if(!livePage.hidden&&!history.state?.fsjLive)leave();
+ else if(history.state?.fsjLive&&!room)history.back();
+});
+window.addEventListener('pageshow',()=>{
+ if(!room&&history.state?.fsjLive)history.back();
+});
+"""
+
+RING = """
+const tones=new Set();
+const soundButton=document.createElement('button');
+soundButton.id='fsjEnableCallSound';
+soundButton.type='button';
+soundButton.hidden=true;
+soundButton.textContent='Ativar toque de chamadas';
+$('poster').after(soundButton);
+function stopTones(){
+ for(const tone of tones){try{tone.stop();tone.disconnect();}catch{}}
+ tones.clear();
+}
+function soundStatus(){
+ const ready=incomingAudio?.state==='running';
+ soundButton.hidden=!user||ready;
+ if(incomingDialog?.open){
+  const hint=$('fsjRingHint');
+  hint.hidden=ready;
+ }
+}
+function incomingUnlock(){
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if(!incomingAudio&&Audio){
+   incomingAudio=new Audio();
+   incomingAudio.onstatechange=()=>{
+    soundStatus();
+    if(incomingId&&!tones.size&&Date.now()<incomingDeadline)incomingBeep();
+   };
+  }
+  if(incomingAudio?.state!=='running')incomingAudio?.resume().catch(soundStatus);
+ }catch{}
+ soundStatus();
+}
+function incomingBeep(){
+ if(incomingAudio?.state!=='running'||tones.size)return;
+ const now=incomingAudio.currentTime;
+ for(const delay of [0,.5]){
+  for(const frequency of [660,880]){
+   const tone=incomingAudio.createOscillator(), gain=incomingAudio.createGain();
+   tone.frequency.value=frequency;
+   gain.gain.setValueAtTime(0,now+delay);
+   gain.gain.linearRampToValueAtTime(.17,now+delay+.025);
+   gain.gain.linearRampToValueAtTime(.17,now+delay+.27);
+   gain.gain.linearRampToValueAtTime(0,now+delay+.33);
+   tone.connect(gain);gain.connect(incomingAudio.destination);
+   tones.add(tone);
+   tone.onended=()=>{tones.delete(tone);tone.disconnect();gain.disconnect();};
+   tone.start(now+delay);tone.stop(now+delay+.35);
+  }
+ }
+}
+function incomingTone(){
+ if(!incomingId||Date.now()>incomingDeadline){clearInterval(incomingTimer);return;}
+ try{navigator.vibrate?.([300,150,300]);}catch{}
+ incomingUnlock();
+ incomingBeep();
+}
+soundButton.onclick=()=>{
+ incomingUnlock();
+ incomingAudio?.resume().then(()=>{if(user&&!room&&!joining)incomingBeep();}).catch(soundStatus);
+};
+function enableOnGesture(event){
+ if(user&&!room&&!joining&&event.target!==soundButton&&incomingAudio?.state!=='running')incomingUnlock();
+}
+for(const type of ['click','touchend','keydown'])document.addEventListener(type,enableOnGesture,{passive:true});
+document.addEventListener('fsj:session',()=>queueMicrotask(()=>{if(user)incomingUnlock();}));
+document.addEventListener('visibilitychange',()=>{if(user&&!document.hidden&&!room)incomingUnlock();});
+document.addEventListener('fsj:logout',()=>{soundButton.hidden=true;stopTones();});
+"""
+
+def call_screen(js):
+    start=js.index("document.addEventListener('fsj:call-joined'")
+    js=js[:start]+CALL_SCREEN+js[js.index("window.addEventListener('pageshow'",start):]
+    js=js[:js.index('// FSJ_LOCAL_CALLS_V2')]+RING+js[js.index('function incomingUpdate('):]
+    js=js.replace('function incomingStop(){','function incomingStop(){stopTones();')
+    js=js.replace("try{if(incomingAudio?.state==='running')await incomingAudio.suspend();}catch{}",'')
+    js=js.replace("$('callEnd').hidden=user.id!==room.owner;", "$('callEnd').hidden=true;")
+    js=js.replace('function cleanupMedia(){','function cleanupMedia(){restoreTV();')
+    js=js.replace('incomingDialog.append(title,info,accept,later);',"""
+ const hint=document.createElement('p');
+ hint.id='fsjRingHint';
+ hint.textContent='O navegador pausou o som. Toque nesta mensagem para ativar o toque.';
+ incomingDialog.append(title,info,hint,accept,later);""")
+    return js
+
+def group_calls(src):
+    # Somente CallHub. As salas de exibição de vídeos continuam independentes.
+    start=src.index(' def _prune(self):')
+    end=src.index(' def _room(',start)
+    src=src[:start]+"""
+ def _depart(self,room,uid):
+  present=room['peers'].pop(uid,None)
+  if uid in room['invited']:room['invited'].remove(uid)
+  if not present and uid!=room['owner']:return
+  if len(room['peers'])<2:
+   self.rooms.pop(room['id'],None)
+  elif uid==room['owner']:
+   # Referência para sinalização somente. Não transfere o perfil do usuário.
+   room['owner']=next(iter(room['peers']))
+   room['recording']=False
+   room['started']=True
+   room['continued']=True
+
+ def _prune(self):
+  now=time.time()
+  for ident,room in list(self.rooms.items()):
+   if room['expires']<now:
+    self.rooms.pop(ident,None)
+    continue
+   for uid,peer in list(room['peers'].items()):
+    if peer['seen']<now-45 or not self.account(uid):self._depart(room,uid)
+   if ident in self.rooms and not self.account(room['owner']):
+    self._depart(room,room['owner'])
+"""+src[end:]
+    start=src.index(' def revoke(self,uid):')
+    end=src.index(' def post(',start)
+    src=src[:start]+""" def revoke(self,uid):
+  with self.lock:
+   for room in list(self.rooms.values()):
+    if uid in room['invited']:self._depart(room,uid)
+"""+src[end:]
+    src=src.replace("    room['peers'].pop(user['id'],None)\n    if user['id']==room['owner']:self.rooms.pop(room['id'],None)",
+                    "    self._depart(room,user['id'])",1)
+    src=src.replace("    self.rooms.pop(room['id'],None);return {'ok':True}",
+                    """    if user['role']=='owner' and not room.get('continued'):
+     self.rooms.pop(room['id'],None)
+    else:
+     self._depart(room,user['id'])
+    return {'ok':True}""",1)
+    src=src.replace("if user['role']!='owner' or user['id']!=room['owner']", "if room.get('continued') or user['role']!='owner' or user['id']!=room['owner']",1)
+    return src
+
+def build(base,live=True):
     manifest=(base/'SHA256SUMS').read_bytes()
     if hashlib.sha256(manifest).hexdigest()!=MANIFEST:
         raise SystemExit('Manifesto divergente')
@@ -125,10 +301,12 @@ def build(base):
 #recordNotice { color:#a00; font-weight:bold }
 """
     js=viewer_js(src['reserva/static/calls.js'])
+    if live:js=call_screen(js)
     app=src['espectador/tv.js'].replace('tv.hidden = false;', 'tv.hidden = false;\n  startViewerCalls();')
     app=app.replace("await api('sair', {});","stopViewerCalls();\n    await api('sair', {});")
     app=app.replace('const fsjFolderList =', MOBILE+'const fsjFolderList =')
-    return {'reserva/server.py':server,'espectador/espectador.py':tv,'espectador/tv.css':css,
+    return {'reserva/calls.py':group_calls(src['reserva/calls.py']) if live else src['reserva/calls.py'],
+            'reserva/server.py':server,'espectador/espectador.py':tv,'espectador/tv.css':css,
             'espectador/index.html':page,'espectador/tv.js':app+'\n;'+js}
 
 def viewer_js(js):
@@ -186,22 +364,23 @@ def atomic(path,data,mode):
         os.fchmod(out.fileno(),mode)
     os.replace(out.name,path)
 
-def deploy(base,reserva,viewer,revert=False):
+def deploy(base,reserva,viewer,revert=False,upgrade=False):
     files=build(base)
-    for name in ('reserva/calls.py','reserva/static/calls.js','reserva/static/index.html',
+    for name in ('reserva/static/calls.js','reserva/static/index.html',
                  'reserva/static/app.js','reserva/static/style.css','reserva/device_calls.py',
                  'reserva/version.json','espectador/owner_proxy.py'):
         group,filename=name.split('/',1)
         target=(reserva if group=='reserva' else viewer)/filename
         if not revert and target.read_bytes()!=(base/name).read_bytes():
             raise SystemExit('Dependência divergente: '+name)
+    installed=build(base,live=False) if upgrade else {}
     changes=[]
     for name,code in files.items():
-        group,filename=name.split('/')
+        group,filename=name.split('/',1)
         dest=(reserva if group=='reserva' else viewer)/filename
         if filename.endswith('.py'):
             compile(code,filename,'exec')
-        old=(base/name).read_bytes()
+        old=installed[name].encode() if upgrade else (base/name).read_bytes()
         new=code.encode()
         if revert:
             old,new=new,old
@@ -209,10 +388,10 @@ def deploy(base,reserva,viewer,revert=False):
             raise SystemExit('Destino inválido: '+str(dest))
         actual=dest.read_bytes()
         if actual==new:continue
-        if name=='espectador/tv.js':
-            previous=code.replace(MOBILE,'').encode()
-            if actual==previous:
-                old=previous
+        if not upgrade and name=='espectador/tv.js':
+            previous=build(base,live=False)[name]
+            if actual in (previous.encode(),previous.replace(MOBILE,'').encode()):
+                old=actual
         if actual!=old:raise SystemExit('Versão divergente: '+str(dest))
         changes.append((dest,old,new,dest.stat().st_mode & 0o777))
     key=reserva/'dados/chamadas-web.key'
@@ -234,23 +413,27 @@ def deploy(base,reserva,viewer,revert=False):
 
 def position_only(base,viewer,undo=False):
     target=viewer/'tv.js'
-    current=build(base)['espectador/tv.js']
+    current=build(base,live=False)['espectador/tv.js']
     previous=current.replace(MOBILE,'')
     old,new=(current,previous) if undo else (previous,current)
     if target.is_symlink() or target.resolve().is_relative_to(base.resolve()):
         raise SystemExit('Destino inválido')
     data=target.read_bytes()
     if data==new.encode():
-        print('Posição já atualizada.')
+        print('Versão já aplicada.')
         return
     if data!=old.encode():
         raise SystemExit('tv.js divergente. Nenhum arquivo alterado.')
     atomic(target,new.encode(),target.stat().st_mode & 0o777)
-    print('Posição atualizada em tv.js. Nenhum serviço reiniciado.')
+    print('tv.js atualizado. Nenhum serviço reiniciado.')
 
 if __name__=='__main__':
+    if len(sys.argv)==2 and sys.argv[1] in ('toque','desfazer-toque'):
+        deploy(BACKUP,Path.home()/'fsj-video-v001',Path.home()/'.local/share/fsj-tv-espectador',
+               revert=sys.argv[1]=='desfazer-toque',upgrade=True)
+        sys.exit(0)
     if len(sys.argv)==2 and sys.argv[1] in ('posicao','desfazer-posicao'):
-        position_only(BACKUP,Path.home()/'.local/share/fsj-tv-espectador',sys.argv[1]=='desfazer-posicao')
+        position_only(BACKUP,Path.home()/'.local/share/fsj-tv-espectador',sys.argv[1].startswith('desfazer-'))
         sys.exit(0)
     if len(sys.argv)!=1 and not (len(sys.argv)==4 and sys.argv[1] in ('aplicar','reverter')):
         raise SystemExit('Uso: python3 integrar.py [aplicar|reverter DIR_RESERVA DIR_ESPECTADOR]')
