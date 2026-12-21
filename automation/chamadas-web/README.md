@@ -6,14 +6,14 @@ O gerador confere o manifesto e os 13 arquivos de 20/12/2026. Produz seis arquiv
 
 ## Atualização para Chrome no Android
 
-Sobre 0864e2e ou 96e5e21, como urbano, feche as chamadas e a TV. O comando confere o backup, verifica se o Python dispõe de cryptography e substitui apenas server.py, espectador.py, tv.js e tv.css. A reinicialização encerra as sessões em memória. A aplicação e a reversão foram testadas com as duas versões.
+Sobre 0864e2e ou 96e5e21, como urbano, feche as chamadas e a TV. O comando confere o backup, testa a geração de chave e a assinatura ES256 pelo OpenSSL do Debian (sem o pacote Python cryptography) e substitui apenas server.py, espectador.py, tv.js e tv.css. A reinicialização encerra as sessões em memória. A aplicação e a reversão foram testadas com as duas versões.
 
     python3 avisos.py avisos &&
     systemctl --user restart fsj-reserva.service fsj-tv-espectador.service
 
 Para voltar à versão anterior, use `python3 avisos.py desfazer-avisos && systemctl --user restart fsj-reserva.service fsj-tv-espectador.service`. Desative os avisos no navegador antes da reversão. A reversão mantém a chave privada e o banco de inscrições no diretório dados. Não publique esses arquivos.
 
-Na TV do espectador, abra **Chamadas de vídeo e voz**. Selecione pelo nome até três pessoas autorizadas. Toque no nome seguido de × para retirar o convite antes de ligar. Em celulares, a tela ao vivo usa duas colunas, controles de microfone e câmera lado a lado e Finalizar na linha seguinte. O botão de teste de toque foi removido. O aviso de bloqueio do som aparece apenas se o navegador não permitir reproduzir o toque na página.
+Na TV do espectador, apenas o botão **Chamadas de vídeo e voz** dá acesso à área de chamadas. A preparação, o convite recebido e a conversa ocultam a biblioteca. **Finalizar** retorna à preparação enquanto a sessão permanece autorizada. Use **Voltar à TV FSJ** para acessar a biblioteca. Selecione pelo nome até três pessoas autorizadas. Toque no nome seguido de × para retirar o convite antes de ligar. Em celulares, a tela ao vivo usa duas colunas, controles de microfone e câmera lado a lado e Finalizar na linha seguinte. O botão de teste de toque foi removido. O aviso de bloqueio do som aparece apenas se o navegador não permitir reproduzir o toque na página.
 
 ### Avisos com a TV fechada
 

@@ -521,6 +521,9 @@ def invitation_list(js):
     return js[:start]+"   renderGuests(roster,chosen);"+js[js.index('\n',start):]
 
 PHONE_GRID = """
+body:has(#fsjIncomingTitle) dialog[open]:has(#fsjIncomingTitle)::backdrop { background:#f2f8f4 }
+body:has(dialog[open] #fsjIncomingTitle) > main { visibility:hidden }
+
 #callInviteActions fieldset { min-width:0 }
 #fsjSelectedGuests button { max-width:96%; overflow-wrap:anywhere }
 #content #fsjAlerts { vertical-align:middle; width:20px; height:20px }
@@ -544,7 +547,58 @@ PHONE_GRID = """
 }
 """
 
-PUSH_BACKEND = r"""
+VAPID = r"""
+import subprocess
+def vapid_command(*args, data=b''):
+ try:
+  return subprocess.run(['/usr/bin/openssl',*args],input=data,stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,check=True,timeout=8).stdout
+ except subprocess.SubprocessError as exc:
+  raise OSError('OpenSSL indisponível para Web Push') from exc
+
+def vapid_generate():
+ return vapid_command('genpkey','-algorithm','EC','-pkeyopt','ec_paramgen_curve:prime256v1')
+
+def vapid_public(key):
+ der=vapid_command('pkey','-in',str(key),'-pubout','-outform','DER')
+ # SubjectPublicKeyInfo P-256 com ponto não comprimido.
+ if len(der)!=91 or not der.startswith(bytes.fromhex('3059301306072a8648ce3d020106082a8648ce3d03010703420004')):
+  raise ValueError('Chave VAPID incompatível')
+ return der[-65:]
+
+def vapid_sign(key,message):
+ # OpenSSL produz DER. ES256 no JWT usa dois inteiros de 32 bytes.
+ der=vapid_command('dgst','-sha256','-sign',str(key),data=message)
+ if not 8<=len(der)<=72 or der[:2]!=bytes([48,len(der)-2]):raise ValueError()
+ pos=2
+ output=bytearray()
+ for _ in range(2):
+  if pos+2>len(der) or der[pos]!=2:raise ValueError()
+  size=der[pos+1]
+  pos+=2
+  if not 1<=size<=33 or pos+size>len(der):raise ValueError()
+  value=int.from_bytes(der[pos:pos+size],'big',signed=True)
+  if not 0<value<2**256:raise ValueError()
+  output.extend(value.to_bytes(32,'big'))
+  pos+=size
+ if pos!=len(der):raise ValueError()
+ return bytes(output)
+"""
+
+def check_vapid():
+    helpers={}
+    exec(VAPID,helpers)
+    try:
+        with tempfile.TemporaryDirectory() as scratch:
+            key=Path(scratch)/'test.pem'
+            atomic(key,helpers['vapid_generate'](),0o600)
+            helpers['vapid_public'](key)
+            helpers['vapid_sign'](key,b'FSJ')
+    except (OSError,ValueError):
+        raise SystemExit('Falha no teste local do OpenSSL. Nenhum arquivo do FSJ alterado.')
+    print('OpenSSL verificado para notificações.')
+
+PUSH_BACKEND = VAPID + r"""
 # Web Push sem dados pessoais no corpo. Somente Chrome/FCM.
 import base64, http.client
 from contextlib import closing
@@ -552,17 +606,14 @@ PUSH_LOCK=threading.Lock()
 def b64url(data):
  return base64.urlsafe_b64encode(data).rstrip(b'=').decode()
 def push_key():
- from cryptography.hazmat.primitives import serialization as ser
- from cryptography.hazmat.primitives.asymmetric import ec
  path=DATA/'chamadas-vapid.pem'
  with PUSH_LOCK:
   if not path.exists():
-   key=ec.generate_private_key(ec.SECP256R1())
+   key=vapid_generate()
    with os.fdopen(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as f:
-    f.write(key.private_bytes(ser.Encoding.PEM,ser.PrivateFormat.PKCS8,ser.NoEncryption()))
+    f.write(key)
   if path.is_symlink() or path.stat().st_mode & 0o077:raise ValueError()
-  key=ser.load_pem_private_key(path.read_bytes(),None)
-  return key,b64url(key.public_key().public_bytes(ser.Encoding.X962,ser.PublicFormat.UncompressedPoint))
+  return path,b64url(vapid_public(path))
 def push_store():
  path=DATA/'chamadas-push.sqlite'
  if not path.exists():
@@ -591,14 +642,11 @@ def push_settings(handler,uid,data):
   return handler.reply(503,{'error':'Notificações indisponíveis no servidor.'})
 
 def send_chrome(endpoint):
- from cryptography.hazmat.primitives import hashes
- from cryptography.hazmat.primitives.asymmetric import ec,utils
  if not valid_endpoint(endpoint):return 400
  key,public=push_key()
  claims={'aud':'https://fcm.googleapis.com','exp':int(time.time())+3600,'sub':'https://github.com/urbanopos/Assistente.FSJ'}
  token=b64url(b'{"typ":"JWT","alg":"ES256"}')+'.'+b64url(json.dumps(claims).encode())
- r,s=utils.decode_dss_signature(key.sign(token.encode(),ec.ECDSA(hashes.SHA256())))
- token+='.'+b64url(r.to_bytes(32,'big')+s.to_bytes(32,'big'))
+ token+='.'+b64url(vapid_sign(key,token.encode()))
  with closing(http.client.HTTPSConnection('fcm.googleapis.com',timeout=6)) as client:
   client.request('POST',urlparse(endpoint).path,b'',{'TTL':'20','Urgency':'high','Authorization':'vapid t='+token+', k='+public})
   with closing(client.getresponse()) as response:return response.status
@@ -648,7 +696,7 @@ self.addEventListener('notificationclick',e=>{
   const tabs=await clients.matchAll({type:'window',includeUncontrolled:true});
   const tab=tabs.find(t=>new URL(t.url).pathname==='/espectador');
   if(tab)return tab.focus();
-  return clients.openWindow('/espectador');
+  return clients.openWindow('/espectador#chamadas');
  })());
 });
 """
@@ -708,6 +756,27 @@ async function disableAlerts(){
 }
 window.fsjDisableAlerts=disableAlerts;
 """
+
+def separate_views(js):
+    # Um único item do histórico para preparação e conversa.
+    js=js.replace(" if(history.state?.fsjLive)history.back();", """ if(user&&!panel.hidden){
+  if(history.state?.fsjLive)history.replaceState({fsjSetup:true},'', '#chamadas');
+  if(history.state?.fsjSetup)showSetup();
+ }else if(history.state?.fsjLive)history.back();""")
+    js=js.replace(" const connected=await join(c);", """ if(setupPage.hidden){
+  history.pushState({fsjSetup:true},'', '#chamadas');
+  showSetup();
+ }
+ const connected=await join(c);""")
+    js=js.replace("  configureAlerts();", """  configureAlerts();
+  if(location.hash==='#chamadas'&&setupPage.hidden&&!room){
+   if(!history.state?.fsjSetup){
+    history.replaceState({},'',location.pathname+location.search);
+    history.pushState({fsjSetup:true},'', '#chamadas');
+   }
+   showSetup();
+  }""")
+    return js
 
 def enable_push(server,tv,js):
     server=server.replace('CALLS=CallHub(',PUSH_BACKEND+'\nCALLS=WebCallHub(')
@@ -794,6 +863,7 @@ def build(base,live=True,media=True,setup=True,automatic=True,push=True):
         js=invitation_list(js)
         css+=PHONE_GRID
         server,tv,js=enable_push(server,tv,js)
+        js=separate_views(js)
         app=app.replace('stopViewerCalls();','await window.fsjDisableAlerts?.();stopViewerCalls();')
     return {'reserva/calls.py':group_calls(src['reserva/calls.py']) if live else src['reserva/calls.py'],
             'reserva/server.py':server,'espectador/espectador.py':tv,'espectador/tv.css':css,
@@ -943,8 +1013,7 @@ def position_only(base,viewer,undo=False,setup=False):
 if __name__=='__main__':
     if len(sys.argv)==2 and sys.argv[1] in ('avisos','desfazer-avisos'):
         if sys.argv[1]=='avisos':
-            try:from cryptography.hazmat.primitives.asymmetric import ec
-            except ImportError:raise SystemExit('Biblioteca cryptography indisponível. Nenhum arquivo alterado.')
+            check_vapid()
         deploy(BACKUP,Path.home()/'fsj-video-v001',Path.home()/'.local/share/fsj-tv-espectador',
                revert=sys.argv[1]=='desfazer-avisos',upgrade='avisos')
         sys.exit(0)
