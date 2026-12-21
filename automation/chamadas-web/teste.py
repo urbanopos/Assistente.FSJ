@@ -115,7 +115,8 @@ with sync_playwright() as pw:
         tab.set_default_timeout(12000)
         tab.add_init_script("""window.pcs=[];window.RTCPeerConnection=class extends RTCPeerConnection{constructor(c){super(c);pcs.push(this)}}""")
         tab.on('pageerror',lambda err: (print(err),errors.append(str(err))))
-        tab.add_init_script('''window.rings=[];
+        tab.add_init_script('''window.rings=[];window.bells=0;
+        document.addEventListener('playing',e=>{if(e.target.id==='fsjCallBell')bells++},true);
         window.AudioContext=class extends AudioContext{
           createOscillator(){
             const node=super.createOscillator();
@@ -142,6 +143,11 @@ with sync_playwright() as pw:
         }""")
     for tab in (a,b):
         tab.wait_for_selector('#content')
+        assert tab.locator('#content > summary').evaluate('''button=>{
+            const css=getComputedStyle(button);
+            return css.color==='rgb(255, 255, 255)' && css.backgroundColor==='rgb(0, 85, 47)'
+                && button.getBoundingClientRect().height>=44
+        }''')
     assert above(a) and not above(b)
     b.set_viewport_size(dict(width=390,height=844))
     b.wait_for_selector('#content + #library')
@@ -153,15 +159,18 @@ with sync_playwright() as pw:
     print('OK posição celular e desktop')
     b.set_viewport_size(dict(width=390,height=844))
     b.wait_for_selector('#content + #library')
-    b.click('summary')
-    b.click('summary')
+    b.click('#fsjEnableCallSound')
+    b.wait_for_timeout(1300)
+    assert b.evaluate('bells===1 && document.querySelector("#fsjCallBell").ended')
+    assert 'Teste iniciado' in b.inner_text('#fsjSoundReport')
     a.click('summary')
     assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
     a.check('[value="p:executor"]')
     a.click('#callStart')
     b.wait_for_selector('#fsjIncomingAccept')
     b.wait_for_timeout(3700)
-    assert b.evaluate("rings.filter(([hz,state])=>hz===880&&state==='running').length>=4")
+    assert b.evaluate('bells>=3')
+    assert b.is_visible('#fsjTestIncoming')
     b.click('#fsjIncomingAccept')
     for t in (a,b):
         t.wait_for_selector('#fsjCallPage #callLive')
@@ -169,7 +178,7 @@ with sync_playwright() as pw:
         assert not t.is_visible('#library') and not t.is_visible('#poster')
         assert t.is_visible('#callMic') and t.is_visible('#callLeave')
     print('OK toque repetido em contexto ativo e tela separada')
-    count=b.evaluate('rings.length')
+    count=b.evaluate('bells')
     for t in (a,b):
         for attempt in range(60):
             if t.evaluate("""pcs.length===1 && pcs[0].remoteDescription!==null &&
@@ -187,7 +196,7 @@ with sync_playwright() as pw:
             else:raise AssertionError('Vídeo remoto indisponível')
         print('OK vídeo bilateral')
     b.wait_for_timeout(3600)
-    assert b.evaluate('rings.length')==count
+    assert b.evaluate('bells')==count and b.evaluate('document.querySelector("#fsjCallBell").paused')
     a.click('#callMic')
     a.click('#callCamera')
     b.evaluate("window.tracks=document.querySelector('#callGrid video').srcObject.getTracks()")
@@ -203,11 +212,13 @@ with sync_playwright() as pw:
     c=page('visitante',390)
     c.wait_for_selector('#content')
     if c.is_visible('#fsjEnableCallSound'):
+        c.evaluate("() => { document.querySelector('#fsjCallBell').play=()=>Promise.reject(new Error('blocked')); }")
         c.click('#fsjEnableCallSound')
-        c.wait_for_selector('#fsjEnableCallSound',state='hidden')
+        c.wait_for_timeout(150)
+        c.click('#fsjEnableCallSound')
         c.wait_for_timeout(950)
         assert c.evaluate('rings.length')>=4
-        print('OK liberação do som por toque')
+        print('OK fallback com áudio de mídia bloqueado')
     a.select_option('#callMode','audio')
     a.check('[value="p:visitante"]')
     a.click('#callStart')

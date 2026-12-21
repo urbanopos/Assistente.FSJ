@@ -4,6 +4,16 @@ A versão usa o botão TV FSJ já existente. A seção recolhida **Chamadas de v
 
 O gerador confere o manifesto e os 13 arquivos de 20/12/2026. Produz seis arquivos modificados. Permanecem intactos o código do painel do Proprietário, o proxy do Proprietário, os cadastros, os serviços de tarefas e as configurações de rede. O servidor recebe ações delimitadas pelo canal local assinado, com a identidade da sessão, verifica o cadastro ativo e a autorização videos_chamadas e compartilha as salas existentes. A permissão de câmera e microfone fica limitada à própria origem da página /espectador.
 
+## Toque de mídia e botão verde
+
+Na versão dc4c662, com a TV e as chamadas fechadas, execute como urbano após conferir o hash do script salvo como som.py.
+
+    python3 som.py som && systemctl --user restart fsj-tv-espectador.service
+
+Para reverter apenas esta atualização, use `python3 som.py desfazer-som && systemctl --user restart fsj-tv-espectador.service`. O serviço de TV perde as sessões em memória ao reiniciar. Abra a TV pelo Assistente novamente.
+
+O botão **Chamadas de vídeo e voz** mantém a posição anterior com fundo verde e letras brancas. No celular destinatário, pressione **Ativar e testar toque** e confira se ouve dois sinais. Mantenha a mesma página visível. O navegador reproduz o WAV local pelo canal de mídia e tenta Web Audio se houver falha. O teste também está disponível no convite, sem aceitar a chamada. O estado de reprodução do navegador não garante que os sinais sejam audíveis no aparelho.
+
 ## Toque, tela da chamada e saída em grupo
 
 Na instalação que já recebeu a posição móvel de 5b41d64, execute como urbano, sem chamadas ou sessões de TV em andamento, usando o novo script salvo como toque.py.
@@ -12,7 +22,7 @@ Na instalação que já recebeu a posição móvel de 5b41d64, execute como urba
 
 A atualização troca apenas tv.js e calls.py. O Espectador lê tv.js a cada abertura. Para voltar à versão 5b41d64 use `python3 toque.py desfazer-toque && systemctl --user restart fsj-reserva.service`. Mantenha a cópia original do backup.
 
-Com a página do espectador aberta e visível, toque em **Ativar toque de chamadas** se o navegador bloquear o áudio automático. Confira o sinal de teste e o volume de mídia. O toque do convite dura até 45 segundos e para ao atender ou recusar. Não há garantia de toque em segundo plano, com a tela bloqueada ou com a TV fechada.
+Com a página do espectador aberta e visível, toque em **Ativar e testar toque** se o navegador bloquear o áudio automático. Confira o sinal de teste e o volume de mídia. O toque do convite dura até 45 segundos e para ao atender ou recusar. Não há garantia de toque em segundo plano, com a tela bloqueada ou com a TV fechada.
 
 Ao entrar na chamada, a tela #chamada substitui a TV na mesma aba. Finalizar ou voltar encerra a participação local. Contam apenas participantes conectados. Em dupla a sala fecha para ambos. Em grupo os demais continuam, mesmo se o iniciador sair. A gravação do iniciador cessa quando ele sai. A ação explícita **Finalizar para todos** do Proprietário que iniciou a sala continua distinta de **Finalizar**. Nenhum privilégio é transferido.
 

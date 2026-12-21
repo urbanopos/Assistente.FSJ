@@ -259,7 +259,104 @@ def group_calls(src):
     src=src.replace("if user['role']!='owner' or user['id']!=room['owner']", "if room.get('continued') or user['role']!='owner' or user['id']!=room['owner']",1)
     return src
 
-def build(base,live=True):
+WAV = """
+def call_chime():
+    import io, math, struct, wave
+    stream = io.BytesIO()
+    rate = 16000
+    with wave.open(stream,'wb') as audio:
+        audio.setparams((1,2,rate,0,'NONE','not compressed'))
+        samples = bytearray()
+        for i in range(rate):
+            t = i / rate
+            phase = t % 0.5
+            envelope = max(0,min(1,phase/.015,(.37-phase)/.04))
+            note = 740 if t < .5 else 988
+            sample = sum(math.sin(2*math.pi*f*t) for f in (note, note*1.25))
+            samples.extend(struct.pack('<h',int(12500*envelope*sample)))
+        audio.writeframes(samples)
+    return stream.getvalue()
+
+CALL_CHIME = call_chime()
+"""
+
+MEDIA = """
+const bell=new Audio();
+bell.id='fsjCallBell';
+bell.preload='auto';
+bell.hidden=true;
+const report=document.createElement('span');
+report.id='fsjSoundReport';
+report.setAttribute('role','status');
+soundButton.after(report,bell);
+let playback=0;
+function soundStatus(){
+ soundButton.hidden=report.hidden=!user;
+ soundButton.textContent='Ativar e testar toque';
+ if(user&&!bell.getAttribute('src'))bell.src='/espectador/chamada.wav';
+}
+function explainSound(text){
+ if(incomingDialog?.open){
+  const hint=$('fsjRingHint');
+  hint.hidden=false;
+  hint.textContent=text;
+ }else report.textContent=text;
+}
+function playBell(test=false){
+ const attempt=++playback;
+ const valid=()=>attempt===playback&&user&&!room&&!joining&&(test||incomingId);
+ bell.volume=1;
+ bell.muted=false;
+ bell.currentTime=0;
+ let timer;
+ function fallback(){
+  if(!valid())return;
+  ++playback;
+  bell.pause();
+  if(incomingAudio?.state==='running'){
+   incomingBeep();
+   explainSound('Toque alternativo iniciado. Confira o volume de mídia.');
+  }else explainSound('Som bloqueado. Toque em Ativar e testar toque.');
+ }
+ try{
+  timer=setTimeout(fallback,1600);
+  bell.play().then(()=>{
+   clearTimeout(timer);
+   if(valid())explainSound(test?'Teste iniciado. Ouviu os dois sinais?':'Toque iniciado. Confira o volume de mídia.');
+  },()=>{clearTimeout(timer);fallback();});
+ }catch{clearTimeout(timer);fallback();}
+}
+function testBell(){
+ if(!user||room||joining)return;
+ stopTones();
+ incomingUnlock();
+ playBell(true);
+}
+"""
+
+def media_ring(js):
+    begin=js.index('function soundStatus(){')
+    end=js.index('function incomingUnlock()',begin)
+    js=js[:begin]+MEDIA+js[end:]
+    js=js.replace("function stopTones(){","function stopTones(){\n ++playback;bell.pause();")
+    js=js.replace("    if(incomingId&&!tones.size&&Date.now()<incomingDeadline)incomingBeep();","")
+    begin=js.index(' incomingBeep();\n}',js.index('function incomingTone(){'))
+    end=js.index('function enableOnGesture',begin)
+    js=js[:begin]+" playBell();\n}\nsoundButton.onclick=testBell;\n"+js[end:]
+    js=js.replace("incomingDialog.append(title,info,hint,accept,later);","""
+ const test=document.createElement('button');
+ test.type='button';
+ test.id='fsjTestIncoming';
+ test.textContent='Ativar e testar toque';
+ test.onclick=testBell;
+ incomingDialog.append(title,info,hint,accept,later,test);""")
+    js=js.replace("hint.textContent='O navegador pausou o som. Toque nesta mensagem para ativar o toque.';", "hint.setAttribute('role','status');")
+    js=js.replace('if(!call){incomingStop();return;}', 'if(!call){if(incomingId)incomingStop();return;}')
+    js=js.replace('incomingDialog.showModal();', "$('fsjRingHint').textContent='';incomingDialog.showModal();")
+    js=js.replace("soundButton.hidden=true;stopTones();","soundButton.hidden=report.hidden=true;report.textContent='';stopTones();")
+    return js
+
+def build(base,live=True,media=True):
     manifest=(base/'SHA256SUMS').read_bytes()
     if hashlib.sha256(manifest).hexdigest()!=MANIFEST:
         raise SystemExit('Manifesto divergente')
@@ -302,6 +399,24 @@ def build(base,live=True):
 """
     js=viewer_js(src['reserva/static/calls.js'])
     if live:js=call_screen(js)
+    if live and media:
+        css+="""
+#content > summary {
+  background:#00552f;
+  color:#fff;
+  border:1px solid #00552f;
+  border-radius:8px;
+  min-height:44px;
+  padding:.65rem .75rem;
+}
+#content > summary:focus-visible { outline:3px solid #edc34d; outline-offset:2px }
+#fsjSoundReport:not([hidden]):not(:empty) { display:block; margin:.4rem 0 }
+"""
+        js=media_ring(js)
+        tv=tv.replace('class Handler(', WAV+'class Handler(')
+        tv=tv.replace('        if path in ASSETS:', """        if path == '/espectador/chamada.wav':
+            return self.response(200, CALL_CHIME, 'audio/wav')
+        if path in ASSETS:""")
     app=src['espectador/tv.js'].replace('tv.hidden = false;', 'tv.hidden = false;\n  startViewerCalls();')
     app=app.replace("await api('sair', {});","stopViewerCalls();\n    await api('sair', {});")
     app=app.replace('const fsjFolderList =', MOBILE+'const fsjFolderList =')
@@ -374,6 +489,8 @@ def deploy(base,reserva,viewer,revert=False,upgrade=False):
         if not revert and target.read_bytes()!=(base/name).read_bytes():
             raise SystemExit('Dependência divergente: '+name)
     installed=build(base,live=False) if upgrade else {}
+    if upgrade=='som':
+        installed=build(base,media=False)
     changes=[]
     for name,code in files.items():
         group,filename=name.split('/',1)
@@ -428,6 +545,10 @@ def position_only(base,viewer,undo=False):
     print('tv.js atualizado. Nenhum serviço reiniciado.')
 
 if __name__=='__main__':
+    if len(sys.argv)==2 and sys.argv[1] in ('som','desfazer-som'):
+        deploy(BACKUP,Path.home()/'fsj-video-v001',Path.home()/'.local/share/fsj-tv-espectador',
+               revert=sys.argv[1]=='desfazer-som',upgrade='som')
+        sys.exit(0)
     if len(sys.argv)==2 and sys.argv[1] in ('toque','desfazer-toque'):
         deploy(BACKUP,Path.home()/'fsj-video-v001',Path.home()/'.local/share/fsj-tv-espectador',
                revert=sys.argv[1]=='desfazer-toque',upgrade=True)
