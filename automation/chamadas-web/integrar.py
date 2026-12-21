@@ -421,7 +421,306 @@ def setup_screen(js):
     return js.replace("history.pushState({fsjLive:true},'', '#chamada');",
                       "history[history.state?.fsjSetup?'replaceState':'pushState']({fsjLive:true},'', '#chamada');")
 
-def build(base,live=True,media=True,setup=True):
+AUTO_BELL = """
+const bell=new Audio();
+bell.id='fsjCallBell';
+bell.preload='auto';
+bell.hidden=true;
+document.body.append(bell);
+let playback=0;
+function soundStatus(){
+ if(user&&!bell.getAttribute('src'))bell.src='/espectador/chamada.wav';
+}
+function playBell(){
+ const attempt=++playback;
+ const valid=()=>attempt===playback&&user&&incomingId&&!room&&!joining;
+ const hint=$('fsjRingHint');
+ hint.hidden=true;
+ let timer;
+ function fallback(){
+  if(!valid())return;
+  ++playback;
+  bell.pause();
+  if(incomingAudio?.state==='running'){
+   incomingBeep();
+  }else{
+   hint.textContent='Som pausado pelo navegador. Toque aqui para liberar o áudio.';
+   hint.hidden=false;
+  }
+ }
+ try{
+  bell.currentTime=0;
+  timer=setTimeout(fallback,1600);
+  bell.play().then(()=>clearTimeout(timer),()=>{clearTimeout(timer);fallback();});
+ }catch{clearTimeout(timer);fallback();}
+}
+"""
+
+def automatic_ring(js):
+    start=js.index("const soundButton=document.createElement")
+    end=js.index("function incomingUnlock()",start)
+    js=js[:start]+js[js.index("function stopTones()",start):js.index("const bell=new Audio()",start)]+AUTO_BELL+js[end:]
+    js=js.replace("soundButton.onclick=testBell;",'').replace("event.target!==soundButton&&",'')
+    js=js.replace("soundButton.hidden=report.hidden=true;report.textContent='';",'')
+    start=js.index(" const test=document.createElement('button');",js.index("hint.id='fsjRingHint'"))
+    end=js.index('incomingDialog.append(title,info,hint,accept,later,test);',start)
+    return js[:start]+"""
+ hint.hidden=true;
+ hint.onclick=()=>{
+  if(!incomingId||Date.now()>incomingDeadline)return;
+  incomingUnlock();
+  playBell();
+ };
+ incomingDialog.append(title,info,hint,accept,later);
+"""+js[end+len('incomingDialog.append(title,info,hint,accept,later,test);'):]
+
+PICKER = """
+let invited=[];
+function renderGuests(roster,chosen){
+ const host=$('callParticipants');
+ const available=roster.filter(p=>!p.disabled);
+ invited=available.filter(p=>chosen.has(p.uid)).slice(0,3).map(p=>p.id);
+ const picker=document.createElement('select');
+ picker.id='fsjInviteList';
+ picker.setAttribute('aria-label','Adicionar participante');
+ picker.add(new Option(invited.length===3?'Três convidados selecionados':'Selecione um participante',''));
+ for(const person of available){
+  if(!invited.includes(person.id))picker.add(new Option(person.name,person.id));
+ }
+ picker.disabled=invited.length===3||picker.length===1;
+ function update(ids){
+  renderGuests(roster,new Set(ids));
+  saveDraft();
+  if(!$('fsjInviteList').disabled)$('fsjInviteList').focus();
+ }
+ picker.onchange=()=>{if(picker.value)update([...invited,picker.value]);};
+ const selected=document.createElement('div');
+ selected.id='fsjSelectedGuests';
+ selected.setAttribute('aria-live','polite');
+ for(const id of invited){
+  const name=available.find(p=>p.id===id).name;
+  const remove=document.createElement('button');
+  remove.type='button';
+  remove.textContent=name+' ×';
+  remove.setAttribute('aria-label','Remover '+name);
+  remove.onclick=()=>update(invited.filter(value=>value!==id));
+  selected.append(remove);
+ }
+ host.replaceChildren(picker,selected);
+}
+"""
+
+def invitation_list(js):
+    start=js.index("$('callParticipants').addEventListener('change'")
+    js=js[:start]+PICKER+js[js.index("$('callSaveDraft').onclick",start):]
+    selector="[...document.querySelectorAll('[name=callParticipant]:checked')]"
+    js=js.replace(selector+'.map(x=>x.value)','invited.slice()')
+    js=js.replace(selector+'.map(x=>x.dataset.uid||x.value)','invited.slice()')
+    js=js.replace("participantOwner='';$('callParticipants').replaceChildren()", "participantOwner='';invited=[];$('callParticipants').replaceChildren()")
+    start=js.index("   $('callParticipants').replaceChildren(...roster")
+    return js[:start]+"   renderGuests(roster,chosen);"+js[js.index('\n',start):]
+
+PHONE_GRID = """
+#callInviteActions fieldset { min-width:0 }
+#fsjSelectedGuests button { max-width:96%; overflow-wrap:anywhere }
+#content #fsjAlerts { vertical-align:middle; width:20px; height:20px }
+@media (max-width:850px), (pointer:coarse) and (hover:none) {
+ #fsjCallPage { padding:12px; overflow-wrap:anywhere }
+ #fsjCallPage #callGrid, #fsjCallPage .call-controls {
+   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+ }
+ #fsjCallPage #callGrid figure { min-width:0; text-align:center; }
+ #fsjCallPage #callGrid video {
+   display:block; aspect-ratio:3/4; max-height:45dvh; object-fit:contain; border-radius:10px;
+ }
+ #fsjCallPage #callGrid .voice-peer video { display:none }
+ #fsjCallPage figcaption { padding:5px 0; font-size:.9rem; font-weight:600 }
+ #fsjCallPage .call-controls, #fsjCallPage #callPlayAudio { margin-top:10px }
+ #fsjCallPage button {
+   min-width:0; min-height:48px; width:100%; padding:9px 5px;
+   background:#00552f; border:1px solid #00552f; color:white; font-weight:700;
+ }
+ #fsjCallPage #callLeave, #fsjCallPage #callMic:has(+ #callCamera[hidden]) { grid-column:1/-1 }
+}
+"""
+
+PUSH_BACKEND = r"""
+# Web Push sem dados pessoais no corpo. Somente Chrome/FCM.
+import base64, http.client
+from contextlib import closing
+PUSH_LOCK=threading.Lock()
+def b64url(data):
+ return base64.urlsafe_b64encode(data).rstrip(b'=').decode()
+def push_key():
+ from cryptography.hazmat.primitives import serialization as ser
+ from cryptography.hazmat.primitives.asymmetric import ec
+ path=DATA/'chamadas-vapid.pem'
+ with PUSH_LOCK:
+  if not path.exists():
+   key=ec.generate_private_key(ec.SECP256R1())
+   with os.fdopen(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as f:
+    f.write(key.private_bytes(ser.Encoding.PEM,ser.PrivateFormat.PKCS8,ser.NoEncryption()))
+  if path.is_symlink() or path.stat().st_mode & 0o077:raise ValueError()
+  key=ser.load_pem_private_key(path.read_bytes(),None)
+  return key,b64url(key.public_key().public_bytes(ser.Encoding.X962,ser.PublicFormat.UncompressedPoint))
+def push_store():
+ path=DATA/'chamadas-push.sqlite'
+ if not path.exists():
+  os.close(os.open(path,os.O_CREAT|os.O_WRONLY,0o600))
+ conn=sqlite3.connect(path,timeout=3)
+ conn.execute('CREATE TABLE IF NOT EXISTS subscriptions(endpoint TEXT PRIMARY KEY,uid TEXT,expires INTEGER)')
+ return conn
+def valid_endpoint(endpoint):
+ return isinstance(endpoint,str) and re.fullmatch(r'https://fcm\.googleapis\.com/(?:fcm/send|wp/[A-Za-z0-9_-]+)/[A-Za-z0-9:_-]{20,2048}',endpoint)
+def push_settings(handler,uid,data):
+ try:
+  op=data.get('op')
+  if op=='key':return handler.reply(obj={'key':push_key()[1]})
+  endpoint=data.get('endpoint')
+  if op not in ('on','off','status') or not valid_endpoint(endpoint):return handler.reply(400)
+  with closing(push_store()) as conn,conn:
+   conn.execute('DELETE FROM subscriptions WHERE expires<=?',(time.time(),))
+   if op=='on':
+    push_key()
+    conn.execute('INSERT OR REPLACE INTO subscriptions VALUES(?,?,?)',(endpoint,uid,int(time.time())+2592000))
+   elif op=='off':
+    conn.execute('DELETE FROM subscriptions WHERE uid=? AND endpoint=?',(uid,endpoint))
+   active=bool(conn.execute('SELECT 1 FROM subscriptions WHERE uid=? AND endpoint=?',(uid,endpoint)).fetchone())
+  return handler.reply(obj={'active':active})
+ except (ImportError,OSError,ValueError,sqlite3.Error):
+  return handler.reply(503,{'error':'Notificações indisponíveis no servidor.'})
+
+def send_chrome(endpoint):
+ from cryptography.hazmat.primitives import hashes
+ from cryptography.hazmat.primitives.asymmetric import ec,utils
+ if not valid_endpoint(endpoint):return 400
+ key,public=push_key()
+ claims={'aud':'https://fcm.googleapis.com','exp':int(time.time())+3600,'sub':'https://github.com/urbanopos/Assistente.FSJ'}
+ token=b64url(b'{"typ":"JWT","alg":"ES256"}')+'.'+b64url(json.dumps(claims).encode())
+ r,s=utils.decode_dss_signature(key.sign(token.encode(),ec.ECDSA(hashes.SHA256())))
+ token+='.'+b64url(r.to_bytes(32,'big')+s.to_bytes(32,'big'))
+ with closing(http.client.HTTPSConnection('fcm.googleapis.com',timeout=6)) as client:
+  client.request('POST',urlparse(endpoint).path,b'',{'TTL':'20','Urgency':'high','Authorization':'vapid t='+token+', k='+public})
+  with closing(client.getresponse()) as response:return response.status
+
+def notify_calls(hub,ident):
+ try:
+  if not (DATA/'chamadas-push.sqlite').exists():return
+  with hub.lock:
+   room=hub.rooms.get(ident)
+   if not room:return
+   targets=set(room['invited'])-set(room['peers'])
+  with closing(push_store()) as conn:
+   for uid in targets:
+    rows=conn.execute('SELECT endpoint FROM subscriptions WHERE uid=? AND expires>?',(uid,time.time())).fetchall()
+    for endpoint, in rows:
+     with hub.lock:
+      room=hub.rooms.get(ident)
+      if not room or uid not in room['invited'] or uid in room['peers'] or uid in room.get('notified',{}):break
+     _,meta=mirror_snapshot()
+     if meta['error'] or not meta['synced_at'] or time.time()-meta['synced_at']>300 or not authorized_call_account(uid):continue
+     try:
+      result=send_chrome(endpoint)
+      if result in (404,410):
+       with conn:conn.execute('DELETE FROM subscriptions WHERE endpoint=? AND uid=?',(endpoint,uid))
+      elif result not in (200,201,202):print('FSJ Web Push HTTP',result,flush=True)
+     except Exception:print('FSJ Web Push indisponível',flush=True)
+ except Exception:print('FSJ Web Push sem acesso às inscrições',flush=True)
+
+class WebCallHub(CallHub):
+ def post(self,user,action,data):
+  result=super().post(user,action,data)
+  if action=='join' and result['call']['owner']==user['id']:
+   timer=threading.Timer(3,notify_calls,args=(self,result['call']['id']))
+   timer.daemon=True
+   timer.start()
+  return result
+"""
+
+PUSH_WORKER = """
+self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
+self.addEventListener('push',e=>e.waitUntil(self.registration.showNotification('Chamada FSJ',{
+ body:'Abra para conferir o convite.',tag:'fsj-call',renotify:true,silent:false,vibrate:[300,150,300]
+})));
+self.addEventListener('notificationclick',e=>{
+ e.notification.close();
+ e.waitUntil((async()=>{
+  const tabs=await clients.matchAll({type:'window',includeUncontrolled:true});
+  const tab=tabs.find(t=>new URL(t.url).pathname==='/espectador');
+  if(tab)return tab.focus();
+  return clients.openWindow('/espectador');
+ })());
+});
+"""
+
+PUSH_CLIENT = """
+function configureAlerts(){
+ if(!('serviceWorker' in navigator)||!window.PushManager||!window.Notification||$('fsjAlerts'))return;
+ const label=document.createElement('label'),box=document.createElement('input');
+ const info=document.createElement('p');
+ info.setAttribute('role','status');
+ box.id='fsjAlerts';box.type='checkbox';
+ label.append(box,' Avisar neste aparelho com a TV fechada (30 dias)');
+ $('callPanel').append(label,info);
+ const explain='O Android controla o som. O aviso não mantém sua sessão aberta.';
+ info.textContent=explain;
+ let reg;
+ box.disabled=true;
+ (async()=>{
+  reg=await navigator.serviceWorker.register('/espectador/alertas.js',{scope:'/espectador/'});
+  const sub=await reg.pushManager.getSubscription();
+  if(sub){
+   const result=await api('push',{op:'status',endpoint:sub.endpoint});
+   box.checked=result.active;
+   if(!result.active)await sub.unsubscribe();
+  }
+  box.disabled=false;
+ })().catch(()=>{info.textContent='Avisos em segundo plano indisponíveis neste navegador.';});
+ box.onchange=async()=>{
+  const enable=box.checked;
+  box.disabled=true;
+  try{
+   if(enable&&await Notification.requestPermission()!=='granted')throw Error('Permita notificações do site no Chrome.');
+   let sub=await reg.pushManager.getSubscription();
+   if(enable&&!sub){
+    const {key}=await api('push',{op:'key'});
+    const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0));
+    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+   }
+   if(sub){
+    const state=await api('push',{op:enable?'on':'off',endpoint:sub.endpoint});
+    if(state.active!==enable)throw Error('Inscrição indisponível.');
+    if(!enable)await sub.unsubscribe();
+   }
+   info.textContent=enable?'Avisos ativados. '+explain:'Avisos desativados.';
+  }catch(e){box.checked=!enable;info.textContent='Não foi possível alterar os avisos. '+e.message;}
+  finally{box.disabled=false;}
+ };
+}
+async function disableAlerts(){
+ try{
+  const reg=await navigator.serviceWorker?.getRegistration('/espectador/');
+  const sub=await reg?.pushManager.getSubscription();
+  if(sub){
+   try{await api('push',{op:'off',endpoint:sub.endpoint});}finally{await sub.unsubscribe();}
+  }
+ }catch{}
+}
+window.fsjDisableAlerts=disableAlerts;
+"""
+
+def enable_push(server,tv,js):
+    server=server.replace('CALLS=CallHub(',PUSH_BACKEND+'\nCALLS=WebCallHub(')
+    server=server.replace(" if action=='directory':"," if action=='push':return push_settings(handler,uid,msg['data'])\n if action=='directory':",1)
+    server=server.replace('ACTIONS_WEB='+repr(ACTIONS),'ACTIONS_WEB='+repr(ACTIONS+('push',)))
+    tv=tv.replace('ACTIONS_WEB='+repr(ACTIONS),'ACTIONS_WEB='+repr(ACTIONS+('push',)))
+    tv=tv.replace("default-src 'none'; script-src", "default-src 'none'; worker-src 'self'; script-src")
+    tv=tv.replace("        if path in ASSETS:", "        if path == '/espectador/alertas.js':return self.response(200,"+repr(PUSH_WORKER.encode())+",'text/javascript; charset=utf-8')\n        if path in ASSETS:")
+    js=js.replace("let epoch=0;",PUSH_CLIENT+"\nlet epoch=0;")
+    js=js.replace("  window.fsjMirrorData=d;","  window.fsjMirrorData=d;\n  configureAlerts();")
+    return server,tv,js
+
+def build(base,live=True,media=True,setup=True,automatic=True,push=True):
     manifest=(base/'SHA256SUMS').read_bytes()
     if hashlib.sha256(manifest).hexdigest()!=MANIFEST:
         raise SystemExit('Manifesto divergente')
@@ -485,10 +784,17 @@ def build(base,live=True,media=True,setup=True):
     app=src['espectador/tv.js'].replace('tv.hidden = false;', 'tv.hidden = false;\n  startViewerCalls();')
     app=app.replace("await api('sair', {});","stopViewerCalls();\n    await api('sair', {});")
     app=app.replace('const fsjFolderList =', MOBILE+'const fsjFolderList =')
+    if live and media and automatic:
+        js=automatic_ring(js)
     if live and media and setup:
         js=setup_screen(js)
         app=app.replace("  const panel = get('content');", '''  const panel = get('content');
   if(panel.closest('#fsjCallSetup:not([hidden])'))return;''')
+    if live and media and setup and automatic and push:
+        js=invitation_list(js)
+        css+=PHONE_GRID
+        server,tv,js=enable_push(server,tv,js)
+        app=app.replace('stopViewerCalls();','await window.fsjDisableAlerts?.();stopViewerCalls();')
     return {'reserva/calls.py':group_calls(src['reserva/calls.py']) if live else src['reserva/calls.py'],
             'reserva/server.py':server,'espectador/espectador.py':tv,'espectador/tv.css':css,
             'espectador/index.html':page,'espectador/tv.js':app+'\n;'+js}
@@ -558,6 +864,17 @@ def deploy(base,reserva,viewer,revert=False,upgrade=False):
         if not revert and target.read_bytes()!=(base/name).read_bytes():
             raise SystemExit('Dependência divergente: '+name)
     installed=build(base,live=False) if upgrade else {}
+    if upgrade=='avisos':
+        installed=build(base,automatic=False)
+        earlier=build(base,automatic=False,setup=False)
+        marker=reserva/'dados/versao-antes-avisos'
+        if not revert and (viewer/'tv.js').read_bytes()!=files['espectador/tv.js'].encode():
+            origin=(viewer/'tv.js').read_bytes()
+            if origin not in (installed['espectador/tv.js'].encode(),earlier['espectador/tv.js'].encode()):
+                raise SystemExit('tv.js divergente')
+            atomic(marker,hashlib.sha256(origin).digest(),0o600)
+        if marker.exists() and marker.read_bytes()==hashlib.sha256(earlier['espectador/tv.js'].encode()).digest():
+            installed=earlier
     if upgrade=='som':
         installed=build(base,media=False)
     changes=[]
@@ -599,9 +916,15 @@ def deploy(base,reserva,viewer,revert=False,upgrade=False):
 
 def position_only(base,viewer,undo=False,setup=False):
     target=viewer/'tv.js'
-    if setup:
-        current=build(base)['espectador/tv.js']
-        previous=build(base,setup=False)['espectador/tv.js']
+    if setup=='automatico':
+        current=build(base,push=False)['espectador/tv.js']
+        previous=build(base,automatic=False)['espectador/tv.js']
+        if target.read_bytes()==build(base,setup=False,automatic=False)['espectador/tv.js'].encode():
+            if undo:return
+            previous=build(base,setup=False,automatic=False)['espectador/tv.js']
+    elif setup:
+        current=build(base,automatic=False)['espectador/tv.js']
+        previous=build(base,setup=False,automatic=False)['espectador/tv.js']
     else:
         current=build(base,live=False)['espectador/tv.js']
         previous=current.replace(MOBILE,'')
@@ -618,6 +941,16 @@ def position_only(base,viewer,undo=False,setup=False):
     print('tv.js atualizado. Nenhum serviço reiniciado.')
 
 if __name__=='__main__':
+    if len(sys.argv)==2 and sys.argv[1] in ('avisos','desfazer-avisos'):
+        if sys.argv[1]=='avisos':
+            try:from cryptography.hazmat.primitives.asymmetric import ec
+            except ImportError:raise SystemExit('Biblioteca cryptography indisponível. Nenhum arquivo alterado.')
+        deploy(BACKUP,Path.home()/'fsj-video-v001',Path.home()/'.local/share/fsj-tv-espectador',
+               revert=sys.argv[1]=='desfazer-avisos',upgrade='avisos')
+        sys.exit(0)
+    if len(sys.argv)==2 and sys.argv[1] in ('automatico','desfazer-automatico'):
+        position_only(BACKUP,Path.home()/'.local/share/fsj-tv-espectador',sys.argv[1]=='desfazer-automatico',setup='automatico')
+        sys.exit(0)
     if len(sys.argv)==2 and sys.argv[1] in ('tela','desfazer-tela'):
         position_only(BACKUP,Path.home()/'.local/share/fsj-tv-espectador',sys.argv[1]=='desfazer-tela',setup=True)
         sys.exit(0)

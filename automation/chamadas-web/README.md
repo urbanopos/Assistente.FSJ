@@ -1,8 +1,31 @@
 # Chamadas web para homologação
 
-A versão usa o botão TV FSJ já existente. O botão verde **Chamadas de vídeo e voz** aparece acima de **Selecione uma pasta** no celular e abaixo da biblioteca no desktop. A posição é comum aos perfis autorizados da tela Espectador, inclusive Executor e Gestor. O modo celular considera a identificação móvel do navegador ou largura de até 850 px. Mantenha a TV aberta para receber convites. A captura só começa após iniciar ou atender. O painel reaproveita o formulário e o WebRTC do Proprietário. O gravador e o envio de gravações ficam fora do código gerado para os demais perfis.
+A versão usa o botão TV FSJ já existente. O botão verde **Chamadas de vídeo e voz** aparece acima de **Selecione uma pasta** no celular e abaixo da biblioteca no desktop. A posição é comum aos perfis autorizados da tela Espectador, inclusive Executor e Gestor. O modo celular considera a identificação móvel do navegador ou largura de até 850 px. Com a TV aberta, o som depende das permissões de reprodução do navegador. A captura só começa após iniciar ou atender. O painel reaproveita o formulário e o WebRTC do Proprietário. O gravador e o envio de gravações ficam fora do código gerado para os demais perfis.
 
 O gerador confere o manifesto e os 13 arquivos de 20/12/2026. Produz seis arquivos modificados. Permanecem intactos o código do painel do Proprietário, o proxy do Proprietário, os cadastros, os serviços de tarefas e as configurações de rede. O servidor recebe ações delimitadas pelo canal local assinado, com a identidade da sessão, verifica o cadastro ativo e a autorização videos_chamadas e compartilha as salas existentes. A permissão de câmera e microfone fica limitada à própria origem da página /espectador.
+
+## Atualização para Chrome no Android
+
+Sobre 0864e2e ou 96e5e21, como urbano, feche as chamadas e a TV. O comando confere o backup, verifica se o Python dispõe de cryptography e substitui apenas server.py, espectador.py, tv.js e tv.css. A reinicialização encerra as sessões em memória. A aplicação e a reversão foram testadas com as duas versões.
+
+    python3 avisos.py avisos &&
+    systemctl --user restart fsj-reserva.service fsj-tv-espectador.service
+
+Para voltar à versão anterior, use `python3 avisos.py desfazer-avisos && systemctl --user restart fsj-reserva.service fsj-tv-espectador.service`. Desative os avisos no navegador antes da reversão. A reversão mantém a chave privada e o banco de inscrições no diretório dados. Não publique esses arquivos.
+
+Na TV do espectador, abra **Chamadas de vídeo e voz**. Selecione pelo nome até três pessoas autorizadas. Toque no nome seguido de × para retirar o convite antes de ligar. Em celulares, a tela ao vivo usa duas colunas, controles de microfone e câmera lado a lado e Finalizar na linha seguinte. O botão de teste de toque foi removido. O aviso de bloqueio do som aparece apenas se o navegador não permitir reproduzir o toque na página.
+
+### Avisos com a TV fechada
+
+Em cada aparelho pessoal, selecione **Avisar neste aparelho com a TV fechada (30 dias)** e permita notificações no Chrome. O vínculo expira após 30 dias e não prorroga o login. Para desativar, desmarque a opção ou use Sair da TV. Fechar uma aba mantém a inscrição. Se a sessão expirar, reabra a TV pelo Assistente para atender.
+
+O servidor usa a inscrição do Chrome e o serviço Google FCM. Três segundos após a entrada do iniciador, verifica a autorização atual e tenta um único aviso para cada dispositivo inscrito de quem ainda não recebeu o convite na página. O corpo enviado é vazio. A notificação genérica é criada pelo navegador e não traz nomes. Ela pode chegar depois de uma chamada curta. Não envia WhatsApp nem mensagens agendadas.
+
+A entrega depende de HTTPS confiável, permissão, conexão do servidor e do aparelho com o serviço de notificações e execução em segundo plano do Chrome. O Android define som e vibração. O navegador não seleciona o toque telefônico do Android. O modo silencioso, Não perturbe, restrições de bateria e parada forçada podem impedir o aviso audível.
+
+Os testes simulam o envio HTTP e a entrega local ao navegador após fechar a página. Ainda é necessário testar a entrega real e o som no aparelho com a aba fechada e com a tela bloqueada.
+
+## Histórico das versões anteriores
 
 ## Tela de preparação das chamadas
 
