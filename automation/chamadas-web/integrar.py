@@ -356,7 +356,72 @@ def media_ring(js):
     js=js.replace("soundButton.hidden=true;stopTones();","soundButton.hidden=report.hidden=true;report.textContent='';stopTones();")
     return js
 
-def build(base,live=True,media=True):
+PREPARE = """
+const setupPage=document.createElement('main');
+setupPage.id='fsjCallSetup';
+setupPage.hidden=true;
+setupPage.setAttribute('aria-label','Chamadas de vídeo e voz');
+tvPage.after(setupPage);
+const panel=$('content');
+const trigger=panel.querySelector('summary');
+const triggerLabel=trigger.textContent;
+const heading=$('callPanel').querySelector('h1');
+heading.textContent=triggerLabel;
+heading.tabIndex=-1;
+function showSetup(){
+ if(!user||panel.hidden||room||!setupPage.hidden)return;
+ if(!$('screen').hidden)home();
+ oldScroll=window.scrollY;
+ tvPage.hidden=true;
+ setupPage.append(panel);
+ trigger.textContent='Voltar à TV FSJ';
+ panel.open=true;
+ setupPage.hidden=false;
+ document.title=triggerLabel+' — FSJ';
+ heading.focus();
+ window.scrollTo(0,0);
+}
+function hideSetup(){
+ if(setupPage.hidden)return;
+ setupPage.hidden=true;
+ panel.open=false;
+ trigger.textContent=triggerLabel;
+ positionViewerCalls();
+ tvPage.hidden=false;
+ document.title=originalTitle;
+ trigger.focus({preventScroll:true});
+ window.scrollTo(0,oldScroll);
+}
+trigger.addEventListener('click',event=>{
+ event.preventDefault();
+ if(!setupPage.hidden){
+  if(history.state?.fsjSetup)history.back();
+  else hideSetup();
+ }else if(user&&!panel.hidden&&!room){
+  history.pushState({fsjSetup:true},'', '#chamadas');
+  showSetup();
+ }
+});
+window.addEventListener('popstate',()=>{
+ if(history.state?.fsjSetup)showSetup();
+ else hideSetup();
+});
+document.addEventListener('fsj:logout',()=>{
+ hideSetup();
+ if(history.state?.fsjSetup)history.back();
+});
+"""
+
+def setup_screen(js):
+    js=js.replace('let oldScroll=0;', 'let oldScroll=0;'+PREPARE)
+    js=js.replace(" oldScroll=window.scrollY;\n livePage.append", """ const preparing=!setupPage.hidden;
+ if(preparing)hideSetup();
+ else oldScroll=window.scrollY;
+ livePage.append""")
+    return js.replace("history.pushState({fsjLive:true},'', '#chamada');",
+                      "history[history.state?.fsjSetup?'replaceState':'pushState']({fsjLive:true},'', '#chamada');")
+
+def build(base,live=True,media=True,setup=True):
     manifest=(base/'SHA256SUMS').read_bytes()
     if hashlib.sha256(manifest).hexdigest()!=MANIFEST:
         raise SystemExit('Manifesto divergente')
@@ -420,6 +485,10 @@ def build(base,live=True,media=True):
     app=src['espectador/tv.js'].replace('tv.hidden = false;', 'tv.hidden = false;\n  startViewerCalls();')
     app=app.replace("await api('sair', {});","stopViewerCalls();\n    await api('sair', {});")
     app=app.replace('const fsjFolderList =', MOBILE+'const fsjFolderList =')
+    if live and media and setup:
+        js=setup_screen(js)
+        app=app.replace("  const panel = get('content');", '''  const panel = get('content');
+  if(panel.closest('#fsjCallSetup:not([hidden])'))return;''')
     return {'reserva/calls.py':group_calls(src['reserva/calls.py']) if live else src['reserva/calls.py'],
             'reserva/server.py':server,'espectador/espectador.py':tv,'espectador/tv.css':css,
             'espectador/index.html':page,'espectador/tv.js':app+'\n;'+js}
@@ -528,10 +597,14 @@ def deploy(base,reserva,viewer,revert=False,upgrade=False):
         raise
     print(len(done),'arquivos atualizados. Nenhum serviço reiniciado.')
 
-def position_only(base,viewer,undo=False):
+def position_only(base,viewer,undo=False,setup=False):
     target=viewer/'tv.js'
-    current=build(base,live=False)['espectador/tv.js']
-    previous=current.replace(MOBILE,'')
+    if setup:
+        current=build(base)['espectador/tv.js']
+        previous=build(base,setup=False)['espectador/tv.js']
+    else:
+        current=build(base,live=False)['espectador/tv.js']
+        previous=current.replace(MOBILE,'')
     old,new=(current,previous) if undo else (previous,current)
     if target.is_symlink() or target.resolve().is_relative_to(base.resolve()):
         raise SystemExit('Destino inválido')
@@ -545,6 +618,9 @@ def position_only(base,viewer,undo=False):
     print('tv.js atualizado. Nenhum serviço reiniciado.')
 
 if __name__=='__main__':
+    if len(sys.argv)==2 and sys.argv[1] in ('tela','desfazer-tela'):
+        position_only(BACKUP,Path.home()/'.local/share/fsj-tv-espectador',sys.argv[1]=='desfazer-tela',setup=True)
+        sys.exit(0)
     if len(sys.argv)==2 and sys.argv[1] in ('som','desfazer-som'):
         deploy(BACKUP,Path.home()/'fsj-video-v001',Path.home()/'.local/share/fsj-tv-espectador',
                revert=sys.argv[1]=='desfazer-som',upgrade='som')

@@ -1,8 +1,14 @@
 # Chamadas web para homologação
 
-A versão usa o botão TV FSJ já existente. A seção recolhida **Chamadas de vídeo e voz** aparece acima de **Selecione uma pasta** no celular e abaixo da biblioteca no desktop. A posição é comum aos perfis autorizados da tela Espectador, inclusive Executor e Gestor. O modo celular considera a identificação móvel do navegador ou largura de até 850 px. Mantenha a TV aberta para receber convites. A captura só começa após iniciar ou atender. O painel reaproveita o formulário e o WebRTC do Proprietário. O gravador e o envio de gravações ficam fora do código gerado para os demais perfis.
+A versão usa o botão TV FSJ já existente. O botão verde **Chamadas de vídeo e voz** aparece acima de **Selecione uma pasta** no celular e abaixo da biblioteca no desktop. A posição é comum aos perfis autorizados da tela Espectador, inclusive Executor e Gestor. O modo celular considera a identificação móvel do navegador ou largura de até 850 px. Mantenha a TV aberta para receber convites. A captura só começa após iniciar ou atender. O painel reaproveita o formulário e o WebRTC do Proprietário. O gravador e o envio de gravações ficam fora do código gerado para os demais perfis.
 
 O gerador confere o manifesto e os 13 arquivos de 20/12/2026. Produz seis arquivos modificados. Permanecem intactos o código do painel do Proprietário, o proxy do Proprietário, os cadastros, os serviços de tarefas e as configurações de rede. O servidor recebe ações delimitadas pelo canal local assinado, com a identidade da sessão, verifica o cadastro ativo e a autorização videos_chamadas e compartilha as salas existentes. A permissão de câmera e microfone fica limitada à própria origem da página /espectador.
+
+## Tela de preparação das chamadas
+
+Sobre a versão 0864e2e, execute `python3 tela.py tela` como urbano para atualizar apenas tv.js. Para desfazer execute `python3 tela.py desfazer-tela`. Nenhum serviço precisa reiniciar. Abra a TV novamente após terminar a chamada atual.
+
+O botão abre #chamadas na mesma aba. A biblioteca fica oculta enquanto o usuário escolhe os participantes e o tipo de chamada. **Voltar à TV FSJ** e o comando Voltar do navegador preservam o formulário na sessão. Iniciar ou atender abre #chamada e, ao encerrar, a TV reaparece.
 
 ## Toque de mídia e botão verde
 
