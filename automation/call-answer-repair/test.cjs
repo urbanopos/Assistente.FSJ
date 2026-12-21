@@ -12,3 +12,43 @@ test('falha posterior a captura libera microfone sem deixar sala ativa',async()=
 test('falha ao preparar video apos admissao libera microfone e sai da sala',async()=>{const f=setup({tileFailure:true});assert.equal(await f.ctx.join({id:'room',mode:'audio'}),false);assert.equal(f.stopped,1);assert.equal(f.left,1);assert.equal(f.ctx.room,null);});
 test('erro transitorio tenta apenas mais uma vez; permissao negada nao repete',async()=>{const f=setup({capture:(n,s)=>{if(n===1)throw Object.assign(Error('falha'),{name:'NotReadableError'});return s;}});assert(await f.ctx.join({id:'room',mode:'audio'}));assert.equal(f.captures,2);const g=setup({capture:()=>{throw Object.assign(Error('negada'),{name:'NotAllowedError'});}});assert.equal(await g.ctx.join({id:'room',mode:'audio'}),false);assert.equal(g.captures,1);});
 test('cancelamento durante permissao impede entrada tardia e fecha captura',async()=>{let resolve;const f=setup({capture:()=>new Promise(r=>resolve=r)});const p=f.ctx.join({id:'room',mode:'audio'});f.ctx.joinGeneration++;resolve(f.stream);assert.equal(await p,false);assert.equal(f.stopped,1);assert.equal(f.calls,0);});
+
+for (const [role, mode, initiator, canRecord] of [
+ ['viewer', 'video', true, false],
+ ['viewer', 'video', false, false],
+ ['owner', 'video', true, true],
+ ['owner', 'video', false, true],
+ ['owner', 'audio', true, false],
+]) {
+ test(`Controles de ${mode} para ${role} como ${initiator ? 'criador' : 'convidado'}`, async () => {
+  const {ctx, stream} = setup();
+  ctx.user.role = role;
+  const call = {id:'room', mode, owner:initiator ? ctx.user.id : 'other', title:'Teste'};
+  ctx.api = async () => ({call, nonce:'test', cursor:0});
+  let constraints;
+  ctx.navigator.mediaDevices.getUserMedia = async options => {
+   constraints = options;
+   return stream;
+  };
+  assert.equal(await ctx.join(call), true);
+  assert.ok(constraints.audio);
+  assert.equal(Boolean(constraints.video), mode === 'video');
+  assert.equal(ctx.$('callCamera').hidden, mode === 'audio');
+  assert.equal(ctx.$('callRecord').hidden, !canRecord);
+  assert.equal(ctx.$('callEnd').hidden, !initiator);
+ });
+}
+
+test('Admissão negada libera câmera e microfone sem exibir a sala', async () => {
+ const {ctx} = setup();
+ const stopped = [];
+ ctx.navigator.mediaDevices.getUserMedia = async () => ({
+  getTracks: () => ['audio','video'].map(kind => ({stop: () => stopped.push(kind)}))
+ });
+ ctx.api = async () => { throw Error('Acesso negado'); };
+ ctx.$('callLive').hidden = true;
+ assert.equal(await ctx.join({id:'room', mode:'video'}), false);
+ assert.deepEqual(stopped.sort(), ['audio','video']);
+ assert.equal(ctx.$('callLive').hidden, true);
+ assert.equal(ctx.room, null);
+});

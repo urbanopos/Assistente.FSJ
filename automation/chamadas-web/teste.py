@@ -1,0 +1,142 @@
+"""Teste isolado. Python, Chromium, Playwright e openssl apenas no ambiente de desenvolvimento."""
+import http.client, json, shutil, ssl, subprocess, sys, tempfile, threading, time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from integrar import deploy, build
+
+tmp=tempfile.TemporaryDirectory()
+base=Path(sys.argv[1]).resolve()
+build(base)
+site=Path(tmp.name)/'site'
+shutil.copytree(base,site)
+root=site/'reserva'
+web=site/'espectador'
+(root/'dados').mkdir()
+deploy(base,root,web)
+deploy(base,root,web)
+deploy(base,root,web,True)
+for name in build(base):
+    assert (site/name).read_bytes()==(base/name).read_bytes()
+deploy(base,root,web)
+sys.path[:0]=[str(root),str(web)]
+from types import SimpleNamespace
+for name in ("library_videos","tv_library_form","maria_bridge"):
+    sys.modules[name]=SimpleNamespace(install=lambda env:None,metadata=None)
+import server as s, espectador as tv
+people=[dict(id=i,nome=i,ativo=True,videos_chamadas=i!='bloqueado') for i in ('gestor','executor','visitante','bloqueado')]
+def snapshot():
+    with s.db() as db:
+        db.execute('replace into mirror_state values(1,?,?,null)',(json.dumps(dict(people=people)),time.time()))
+with s.db() as db:
+    db.executescript("""
+    create table users(id,name,display_name,role,status);
+    insert into users values('titular','titular','Proprietário','owner','active');
+    create table mirror_links(user_id,pessoa_id);
+    create table mirror_state(id primary key,payload,imported,error);
+    create table videos(id,title,mime,institutional,allowed,created);
+    create table library_metadata(video_id,theme);
+    create table tv_library_sources(video_id,youtube_id);
+    """)
+snapshot()
+backend=s.ThreadingHTTPServer(('127.0.0.1',0),s.Handler)
+front=tv.Server(('127.0.0.1',0),root,'127.0.0.1')
+tv.Handler.backend=lambda self:http.client.HTTPConnection(*backend.server_address)
+subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-subj','/CN=localhost','-keyout','test.key','-out','test.crt'],cwd=site,check=True,stderr=subprocess.DEVNULL)
+ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+ctx.load_cert_chain(site/'test.crt',site/'test.key')
+front.socket=ctx.wrap_socket(front.socket,server_side=True)
+for service in (backend,front):
+    threading.Thread(target=service.serve_forever,daemon=True).start()
+url='https://127.0.0.1:'+str(front.server_port)
+for p in people:front.sessions[p['id']]=('',time.monotonic()+300,p['id'])
+def post(who,action,body={},origin=url):
+    c=http.client.HTTPSConnection(*front.server_address,context=ssl._create_unverified_context())
+    c.request('POST','/espectador/api/calls/'+action,json.dumps(body),{'Origin':origin,'Cookie':tv.COOKIE+'='+who,'X-FSJ-Person':'p:'+who,'Content-Type':'application/json','X-FSJ-Request':'1'})
+    r=c.getresponse()
+    return r.status,json.loads(r.read())
+assert post('anon','directory')[0]==403
+assert post('bloqueado','directory')[0]==403
+assert post('gestor','directory',origin='https://invalid.example')[0]==403
+assert post('gestor','record')[0]==403
+assert post('gestor','create',dict(participants=['p:bloqueado']))[0]==400
+assert post('visitante','directory')[0]==200
+owner=s.call_account('titular')
+room=s.CALLS.post(owner,'create',dict(participants=['p:executor']))['call']['id']
+nonce=s.CALLS.post(owner,'join',dict(room=room))['nonce']
+assert post('executor','join',dict(room=room))[0]==200
+assert post('gestor','join',dict(room=room))[0]==410
+assert s.CALLS.post(owner,'record',dict(room=room,nonce=nonce,recording=True))['ok']
+assert post('executor','list')[1]['calls'][0]['recording']
+s.CALLS.post(owner,'end',dict(room=room))
+room=post('executor','create',dict(participants=['titular'],role='owner'))[1]['call']
+assert room['owner']=='p:executor'
+assert s.CALLS.post(owner,'join',dict(room=room['id']))
+post('executor','end',dict(room=room['id']))
+print('OK acesso, convites, bloqueio de gravação, interoperabilidade com Proprietário')
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--no-sandbox'])
+    errors=[]
+    def page(who,width):
+        context=browser.new_context(ignore_https_errors=True,viewport=dict(width=width,height=820))
+        context.add_cookies([dict(name=tv.COOKIE,value=who,url=url,secure=True)])
+        tab=context.new_page()
+        tab.set_default_timeout(12000)
+        tab.add_init_script("""window.pcs=[];window.RTCPeerConnection=class extends RTCPeerConnection{constructor(c){super(c);pcs.push(this)}}""")
+        tab.on('pageerror',lambda err: (print(err),errors.append(str(err))))
+        tab.goto(url+'/espectador')
+        tab.wait_for_selector('#tv')
+        assert not tab.query_selector('#callRecord,#recordSave')
+        return tab
+    blocked=page('bloqueado',375)
+    blocked.wait_for_timeout(300)
+    assert not blocked.is_visible('#content')
+    a=page('gestor',380)
+    b=page('executor',1280)
+    a.click('summary')
+    assert a.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    a.check('[value="p:executor"]')
+    a.click('#callStart')
+    b.click('#fsjIncomingAccept')
+    for t in (a,b):
+        for attempt in range(60):
+            if t.evaluate("""pcs.length===1 && pcs[0].remoteDescription!==null &&
+                document.querySelectorAll('#callGrid video').length===2 &&
+                document.querySelector('#callGrid video').videoWidth>0"""):break
+            t.wait_for_timeout(250)
+        else:raise AssertionError(t.inner_text("#callStatus"))
+    if all(t.evaluate("pcs[0].iceGatheringState==='complete' && !pcs[0].localDescription.sdp.includes('candidate:')") for t in (a,b)):
+        print('PARCIAL: SDP e captura local OK. Nenhum candidato ICE. Mídia remota sem validação.')
+    else:
+        for t in (a,b):
+            for attempt in range(100):
+                if t.evaluate("[...document.querySelectorAll('#callGrid video')].every(v=>v.videoWidth>0)"):break
+                t.wait_for_timeout(250)
+            else:raise AssertionError('Vídeo remoto indisponível')
+        print('OK vídeo bilateral')
+    a.click('#callMic')
+    a.click('#callCamera')
+    b.evaluate("window.tracks=document.querySelector('#callGrid video').srcObject.getTracks()")
+    people[1]['videos_chamadas']=False
+    snapshot()
+    b.wait_for_selector('#content',state='hidden')
+    assert b.evaluate("tracks.every(t=>t.readyState==='ended')")
+    a.click('#callEnd')
+    a.wait_for_selector('#callLive',state='hidden')
+    a.click('#callRefresh')
+    a.wait_for_selector('[value="p:executor"]',state='detached')
+    c=page('visitante',390)
+    a.select_option('#callMode','audio')
+    a.check('[value="p:visitante"]')
+    a.click('#callStart')
+    c.click('#fsjIncomingDecline')
+    for attempt in range(30):
+        if all('p:visitante' not in r['invited'] for r in list(s.CALLS.rooms.values())):break
+        a.wait_for_timeout(150)
+    assert not a.is_visible('#callCamera')
+    assert all('p:visitante' not in r['invited'] for r in s.CALLS.rooms.values())
+    a.click('#callEnd')
+    a.wait_for_selector('#callLive',state='hidden')
+    print('OK voz, recusa e atualização da lista')
+    assert not errors
+    browser.close()
+print('OK revogação, liberação de mídia e encerramento')
