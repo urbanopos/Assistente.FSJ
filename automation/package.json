@@ -7,8 +7,6 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node run.mjs",
-    "link": "node link.mjs",
     "test": "node --test test.mjs routine.test.mjs connection.test.mjs daily-message.test.mjs"
   },
   "dependencies": {

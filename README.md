@@ -14,6 +14,8 @@ O repositório permanece público para a hospedagem atual. Os termos do GitHub p
 
 ## Operação
 
+A base operacional é o PostgreSQL na VM Debian, acessado pela API nativa. A entrada individual oficial encaminha à VM, e a TV e a rotina das 7h usam serviços locais. O GitHub mantém as fontes, os testes e a documentação; publicação de fontes não equivale à aplicação na VM.
+
 Manual vigente: [Manual de operação e manutenção](./docs/MANUAL-OPERACAO-MANUTENCAO.md). Toda melhoria deve atualizar este manual e a documentação do módulo na mesma entrega, distinguindo publicação, instalação e validação.
 
 - Automação diária: [automation/README.md](./automation/README.md).
@@ -28,4 +30,4 @@ O Proprietário permanece com o acesso administrativo existente. A identificaç�
 
 **Verificação automática:** [tests/fsj-acesso.test.mjs](./tests/fsj-acesso.test.mjs) é executado pelo [workflow FSJ — Regras permanentes de acesso](./.github/workflows/fsj-acesso-regressao.yml) em alterações na branch principal e solicitações de integração. Para executar localmente: `node --test tests/fsj-acesso.test.mjs`.
 
-Os testes estáticos não substituem a validação de autorização no Supabase, os testes reais de links antigos, a verificação do APK e os testes com usuários reais. A publicação na branch principal só fica impedida por falhas quando a proteção de branch exigir o status do workflow.
+Os testes estáticos não substituem a validação de autorização no PostgreSQL e nas APIs nativas da VM, os testes reais de links antigos, a verificação do APK e os testes com usuários reais. A publicação na branch principal só fica impedida por falhas quando a proteção de branch exigir o status do workflow.

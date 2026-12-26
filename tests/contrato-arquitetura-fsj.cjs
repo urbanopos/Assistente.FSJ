@@ -19,10 +19,12 @@ test('Interface celular e desktop existem independentemente',()=>{
 });
 test('Simulador visitante permanece separado',()=>{
  const html=read('visitante.html');
- assert.match(html,/visitante\/simulador\.min\.js/);
- assert.ok(fs.existsSync(path.join(root,'visitante','simulador.min.js')));
+ assert.match(html,/simuladores\/index\.html\?origem=visitante/);
+ const simulador=read('simuladores/index.html');
+ assert.match(simulador,/fictíci/i);
+ assert.doesNotMatch(simulador,/https?:\/\/[^'"\s]+\.supabase\.co/i);
 });
 test('Contrato de arquitetura está versionado',()=>{
  const c=read('docs/CONTRATO-ARQUITETURA-FSJ.md');
- for(const term of ['layouts independentes','Supabase','histórica','Celular','Desktop'])assert.ok(c.includes(term),term);
+ for(const term of ['layouts independentes','PostgreSQL operacional da VM','histórica','Celular','Desktop'])assert.ok(c.includes(term),term);
 });
